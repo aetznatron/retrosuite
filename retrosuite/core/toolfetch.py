@@ -20,6 +20,8 @@ from dataclasses import dataclass
 from ..plat import IS_WINDOWS, data_dir, exe
 
 USER_AGENT = "RetroSuite/1.0 (+https://github.com/aetznatron/retrosuite)"
+# GitHub liefert ohne "Accept" ein 404 auf Release-Downloads (curl setzt den Header selbst)
+HEADERS = {"User-Agent": USER_AGENT, "Accept": "*/*"}
 
 
 @dataclass(frozen=True)
@@ -131,7 +133,7 @@ def summary() -> list[str]:
 
 
 def _api(url: str):
-    request = urllib.request.Request(url, headers={"User-Agent": USER_AGENT})
+    request = urllib.request.Request(url, headers=HEADERS)
     with urllib.request.urlopen(request, timeout=30) as answer:
         return json.load(answer)
 
@@ -149,7 +151,7 @@ def _latest_tag(repo: str, muster: str = "") -> str:
 
 
 def _download(url: str, target: str, log) -> None:
-    request = urllib.request.Request(url, headers={"User-Agent": USER_AGENT})
+    request = urllib.request.Request(url, headers=HEADERS)
     with urllib.request.urlopen(request, timeout=120) as answer, open(target, "wb") as handle:
         gesamt = int(answer.headers.get("Content-Length") or 0)
         gelesen = 0
