@@ -25,7 +25,41 @@ def _utf8_ausgabe() -> None:
 
 
 def main(argv: list[str] | None = None) -> int:
+    """Einstieg mit Absturzschutz: Fehler landen in ``data/tmp/fehler.log`` statt in einem Dialog ohne Text."""
     _utf8_ausgabe()
+    try:
+        return _run(argv)
+    except SystemExit:
+        raise
+    except Exception:  # noqa: BLE001 — letzte Instanz vor dem Fenster-Dialog von Windows
+        import traceback
+
+        text = traceback.format_exc()
+        pfad = os.path.join(data_dir(), "tmp", "fehler.log")
+        try:
+            os.makedirs(os.path.dirname(pfad), exist_ok=True)
+            with open(pfad, "a", encoding="utf-8") as handle:
+                handle.write(text + "\n")
+        except OSError:
+            pass
+        try:
+            print(text, file=sys.stderr)
+        except (OSError, ValueError):
+            pass
+        try:
+            from PySide6.QtWidgets import QMessageBox
+
+            fenster = QApplication.instance() or QApplication(sys.argv)
+            letzte = [z for z in text.strip().splitlines() if z.strip()][-1]
+            QMessageBox.critical(
+                None, APP_NAME, f"Unerwarteter Fehler:\n\n{letzte}\n\nDetails: {pfad}"
+            )
+        except Exception:  # noqa: BLE001 — ohne Oberfläche bleibt die Logdatei
+            pass
+        return 1
+
+
+def _run(argv: list[str] | None = None) -> int:
     argv = list(sys.argv if argv is None else argv)
     parser = argparse.ArgumentParser(prog="retrosuite", description=f"{APP_NAME} — {tr('Discs und ROMs erkennen und umwandeln')}")
     parser.add_argument("--version", action="store_true", help=tr("Version ausgeben"))
