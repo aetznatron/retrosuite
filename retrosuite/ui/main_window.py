@@ -160,15 +160,15 @@ class ToolsDialog(QDialog):
             if tool.spec.homepage:
                 link.setText(f'<a href="{tool.spec.homepage}">{quelle}</a>')
                 link.setOpenExternalLinks(True)
-                herkunft = tool.spec.install_hint or "über den Installer"
+                herkunft = tools.display_hint(tool.spec) or "über den Installer"
                 link.setToolTip(f"{tool.spec.homepage}\n{herkunft}")
             else:
                 link.setText(quelle)
-                link.setToolTip(tool.spec.install_hint)
+                link.setToolTip(tools.display_hint(tool.spec))
             link.setContentsMargins(6, 0, 6, 0)
             self.table.setCellWidget(row, 2, link)
             self.table.setItem(row, 3, QTableWidgetItem(tool.path or "—"))
-            self._hints.append(tool.spec.install_hint or "")
+            self._hints.append(tools.display_hint(tool.spec) or "")
             knopf = QPushButton()
             ziel_pfad = f"{tools.APP_DATA}/bin"
             if tool.available:
@@ -183,12 +183,12 @@ class ToolsDialog(QDialog):
                 knopf.clicked.connect(lambda _checked=False, tid=tool.spec.id: self.install([tid]))
             elif plat.IS_WINDOWS:
                 knopf.setText(tr("nicht für Windows"))
-                knopf.setToolTip(tool.spec.install_hint or tr("für Windows gibt es dieses Werkzeug nicht"))
+                knopf.setToolTip(tools.display_hint(tool.spec) or tr("für Windows gibt es dieses Werkzeug nicht"))
                 knopf.setEnabled(False)
             elif not tool.spec.install_id:
                 # Nur über den Paketmanager zu haben (z. B. genisoimage)
                 knopf.setText(tr("per Paketmanager"))
-                knopf.setToolTip(tool.spec.install_hint or tr("kein automatischer Weg hinterlegt"))
+                knopf.setToolTip(tools.display_hint(tool.spec) or tr("kein automatischer Weg hinterlegt"))
                 knopf.setEnabled(False)
             elif installer is None:
                 knopf.setText(tr("Installer fehlt"))

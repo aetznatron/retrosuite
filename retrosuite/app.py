@@ -46,7 +46,7 @@ def main(argv: list[str] | None = None) -> int:
         return 0
     if args.list_tools:
         for tool in registry.tools.values():
-            print(f"{tool.spec.label:22} {tool.status_text:24} {tool.path or tool.spec.install_hint}")
+            print(f"{tool.spec.label:22} {tool.status_text:24} {tool.path or tools.display_hint(tool.spec)}")
         return 0
 
     if args.install_tools is not None:

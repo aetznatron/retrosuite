@@ -110,9 +110,13 @@ jobs:
             --add-data "LICENSE;." `
             launcher.py
 
+      - name: Portable-Hinweis beilegen
+        run: Copy-Item packaging/README-PORTABLE.txt dist/RetroSuite/
+
       - name: Smoke test
         run: |
           dist/RetroSuite/RetroSuite.exe --version
+          if (-not (Test-Path dist/RetroSuite/data)) { throw "data-Ordner fehlt" }
       - name: Zip
         run: |
           $version = (Select-String -Path retrosuite\__init__.py -Pattern '__version__ = "([^"]+)"').Matches[0].Groups[1].Value

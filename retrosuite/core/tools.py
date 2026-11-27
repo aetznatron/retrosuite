@@ -37,6 +37,15 @@ class ToolSpec:
     probe_windows: bool = True
     # False = gibt es unter Windows nicht, taucht dort gar nicht in der Liste auf
     windows: bool = True
+    # Hinweis für die Windows-Fassung (install.sh/sudo gibt es dort nicht)
+    windows_hint: str = ""
+
+
+def display_hint(spec: "ToolSpec") -> str:
+    """Installationshinweis passend zur Plattform (Windows kennt kein install.sh/sudo)."""
+    if os.name == "nt":
+        return spec.windows_hint or "lädt die Windows-Fassung von GitHub in den Programmordner"
+    return spec.install_hint
 
 
 SPECS: tuple[ToolSpec, ...] = (
