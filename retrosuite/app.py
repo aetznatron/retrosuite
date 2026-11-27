@@ -18,6 +18,12 @@ def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(prog="retrosuite", description=f"{APP_NAME} — {tr('Discs und ROMs erkennen und umwandeln')}")
     parser.add_argument("--version", action="store_true", help=tr("Version ausgeben"))
     parser.add_argument("--list-tools", action="store_true", help=tr("Werkzeugstatus ausgeben und beenden"))
+    parser.add_argument(
+        "--install-tools",
+        nargs="*",
+        metavar="ID",
+        help=tr("Werkzeuge holen und beenden (ohne Angabe: alles, was fehlt)"),
+    )
     parser.add_argument("paths", nargs="*", help=tr("Dateien oder Ordner, die direkt geladen werden"))
     args = parser.parse_args(argv[1:])
 
@@ -32,6 +38,19 @@ def main(argv: list[str] | None = None) -> int:
         for tool in registry.tools.values():
             print(f"{tool.spec.label:22} {tool.status_text:24} {tool.path or tool.spec.install_hint}")
         return 0
+
+    if args.install_tools is not None:
+        from .core import toolfetch
+
+        ids = [tool_id for tool_id in args.install_tools if tool_id]
+        if not ids:
+            ids = toolfetch.missing()
+        if not ids:
+            print(tr("nichts zu tun — alle Werkzeuge sind da"))
+            return 0
+        erfolg, fehler = toolfetch.install_many(ids)
+        print(f"{erfolg} ok, {fehler} fehlgeschlagen")
+        return 0 if fehler == 0 else 1
 
     app = QApplication(argv)
     app.setApplicationName(APP_NAME)

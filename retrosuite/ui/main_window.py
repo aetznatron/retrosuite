@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import json
 import os
+import sys
 import queue as queue_module
 import threading
 import time
@@ -39,7 +40,21 @@ from PySide6.QtWidgets import (
 
 from ..plat import config_dir
 from .. import APP_NAME, __version__
-from ..core import cueedit, dat as dat_mod, detect, hashutil, inspect, journal, model, pipeline, profiles, runner, tools
+from .. import plat
+from ..core import (
+    cueedit,
+    dat as dat_mod,
+    detect,
+    hashutil,
+    inspect,
+    journal,
+    model,
+    pipeline,
+    profiles,
+    runner,
+    toolfetch,
+    tools,
+)
 from .cue_dialog import CueDialog
 from ..i18n import LABELS, LANGUAGES, language, set_language, tr, translate_tree
 from .widgets import TargetCard
@@ -154,49 +169,79 @@ class ToolsDialog(QDialog):
             self.table.setItem(row, 3, QTableWidgetItem(tool.path or "—"))
             self._hints.append(tool.spec.install_hint or "")
             knopf = QPushButton()
+            ziel_pfad = f"{tools.APP_DATA}/bin"
             if tool.available:
                 knopf.setText(tr("vorhanden"))
+                knopf.setEnabled(False)
+            elif plat.IS_WINDOWS and toolfetch.supported(tool.spec.id):
+                fehlend += 1
+                knopf.setText(tr("Installieren"))
+                knopf.setToolTip(
+                    tr("lädt {name} ohne root nach {pfad}").format(name=tool.spec.label, pfad=ziel_pfad)
+                )
+                knopf.clicked.connect(lambda _checked=False, tid=tool.spec.id: self.install([tid]))
+            elif plat.IS_WINDOWS:
+                knopf.setText(tr("nicht für Windows"))
+                knopf.setToolTip(tool.spec.install_hint or tr("für Windows gibt es dieses Werkzeug nicht"))
                 knopf.setEnabled(False)
             elif not tool.spec.install_id:
                 # Nur über den Paketmanager zu haben (z. B. genisoimage)
                 knopf.setText(tr("per Paketmanager"))
-                knopf.setToolTip(hinweis or "kein automatischer Weg hinterlegt")
+                knopf.setToolTip(tool.spec.install_hint or tr("kein automatischer Weg hinterlegt"))
                 knopf.setEnabled(False)
             elif installer is None:
                 knopf.setText(tr("Installer fehlt"))
-                knopf.setToolTip("install.sh aus dem Projekt einmal ausführen")
+                knopf.setToolTip(tr("install.sh aus dem Projekt einmal ausführen"))
                 knopf.setEnabled(False)
             else:
                 fehlend += 1
                 knopf.setText(tr("Bauen") if tool.spec.builds else tr("Installieren"))
-                quelle = "baut" if tool.spec.builds else "holt"
-                knopf.setToolTip(f"{quelle} {tool.spec.label} ohne root nach {tools.APP_DATA}/bin")
+                taetigkeit = tr("baut") if tool.spec.builds else tr("holt")
+                knopf.setToolTip(
+                    tr("{was} {name} ohne root nach {pfad}").format(
+                        was=taetigkeit, name=tool.spec.label, pfad=ziel_pfad
+                    )
+                )
                 knopf.clicked.connect(lambda _checked=False, name=tool.spec.install_id: self.install([name]))
             self.table.setCellWidget(row, 4, knopf)
-        self.btn_install_missing.setEnabled(fehlend > 0 and installer is not None)
-        if installer is None:
-            self.info.setText(self.info.text() + "  (Installer nicht gefunden — bitte ./install.sh im Projekt ausführen.)")
+        self.btn_install_missing.setEnabled(fehlend > 0 and (installer is not None or plat.IS_WINDOWS))
+        if installer is None and not plat.IS_WINDOWS:
+            self.info.setText(self.info.text() + "  " + tr("Installer nicht gefunden — bitte ./install.sh im Projekt ausführen."))
 
     # -- Installation ---------------------------------------------------
     def install_missing(self) -> None:
+        if plat.IS_WINDOWS:
+            self.install(toolfetch.missing())
+            return
         namen = sorted(
             {tool.spec.install_id for tool in self.registry.tools.values() if not tool.available and tool.spec.install_id}
         )
         self.install(namen)
 
     def install(self, namen: list[str]) -> None:
-        installer = self.registry.installer()
         namen = [name for name in dict.fromkeys(namen) if name]
-        if not installer or not namen or self.runner is not None:
+        if not namen or self.runner is not None:
             return
+        if plat.IS_WINDOWS:
+            # Windows hat kein bash: die App startet sich selbst mit --install-tools
+            programm = sys.executable
+            argumente = ["--install-tools", *namen]
+            befehl = f"{os.path.basename(programm)} {' '.join(argumente)}"
+        else:
+            installer = self.registry.installer()
+            if not installer:
+                return
+            programm = "bash"
+            argumente = [installer, "--tools", *namen]
+            befehl = f"bash {installer} --tools {' '.join(namen)}"
         self.log.show()
-        self.log.appendPlainText(f"$ bash {installer} --tools {' '.join(namen)}")
+        self.log.appendPlainText(f"$ {befehl}")
         self.runner = QProcess(self)
         self.runner.setProcessChannelMode(QProcess.MergedChannels)
         self.runner.readyReadStandardOutput.connect(self._read_output)
         self.runner.finished.connect(self._finished)
         self._set_busy(True)
-        self.runner.start("bash", [installer, "--tools", *namen])
+        self.runner.start(programm, argumente)
 
     def _read_output(self) -> None:
         if self.runner is None:
