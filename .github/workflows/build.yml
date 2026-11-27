@@ -71,8 +71,8 @@ jobs:
           # Lizenz mitgeben (Datei heißt je nach Stand COPYING oder LICENSE)
           cp COPYING out/COPYING.txt 2>/dev/null || cp LICENSE out/COPYING.txt 2>/dev/null || \
             echo "cdirip is GPL-2.0 — source: https://github.com/jozip/cdirip" > out/COPYING.txt
-          cd out && zip -q ../cdirip-windows-x64.zip cdirip.exe COPYING.txt
-          file cdirip.exe 2>/dev/null || true
+          cd out && zip -q "$GITHUB_WORKSPACE/cdirip-windows-x64.zip" cdirip.exe COPYING.txt
+          ls -la "$GITHUB_WORKSPACE/cdirip-windows-x64.zip"
 
       - uses: actions/upload-artifact@v4
         with:
