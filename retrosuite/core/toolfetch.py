@@ -83,9 +83,10 @@ WINDOWS_ASSETS: dict[str, Asset] = {
     ),
     "xorriso": Asset(
         repo="dEajL3kA/xorriso-win32",
-        asset="xorriso-win32.{tag}.zip",       # nativer Windows-Build, statisch
+        asset="xorriso-win32.{tag}.zip",       # MSYS2-Build: braucht msys-2.0.dll neben dem EXE
         kind="zip",
         binary="xorriso.exe",
+        tree="xorriso",
     ),
     "makeps3iso": Asset(
         repo="bucanero/ps3iso-utils",

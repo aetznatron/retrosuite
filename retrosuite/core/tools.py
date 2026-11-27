@@ -214,6 +214,7 @@ def _candidate_paths(spec: ToolSpec, override: str | None) -> list[str]:
         paths.append(os.path.join(APP_DATA, "bin", exe(name)))
         # Werkzeuge, die als ganzes Bündel (mit DLLs) in einem eigenen Ordner liegen
         paths.append(os.path.join(APP_DATA, "wit", "bin", exe(name)))
+        paths.append(os.path.join(APP_DATA, "xorriso", exe(name)))
         if name in ("dolphin-tool", "DolphinTool"):
             paths.append(os.path.join(APP_DATA, "dolphin", "DolphinTool.exe"))
         paths.append(os.path.join(HERE, "..", "bin", exe(name)))
@@ -236,7 +237,11 @@ def child_env() -> dict[str, str]:
         env["LD_LIBRARY_PATH"] = libdir + (":" + existing if existing else "")
     if os.name == "nt":
         # Bündel (wit/Cygwin, Dolphin) brauchen ihre DLLs im Suchpfad
-        for extra in (os.path.join(APP_DATA, "wit", "bin"), os.path.join(APP_DATA, "dolphin")):
+        for extra in (
+            os.path.join(APP_DATA, "wit", "bin"),
+            os.path.join(APP_DATA, "dolphin"),
+            os.path.join(APP_DATA, "xorriso"),
+        ):
             if os.path.isdir(extra):
                 env["PATH"] = extra + os.pathsep + env.get("PATH", "")
     return env
