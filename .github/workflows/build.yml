@@ -38,6 +38,24 @@ jobs:
           cp packaging/AppRun AppDir/AppRun
           chmod 0755 AppDir/AppRun
 
+      - name: PNG icon for the AppImage
+        run: |
+          QT_QPA_PLATFORM=offscreen AppDir/usr/python/bin/python3 - <<'PY'
+          from PySide6.QtCore import QByteArray
+          from PySide6.QtGui import QGuiApplication, QImage, QPainter
+          from PySide6.QtSvg import QSvgRenderer
+
+          app = QGuiApplication([])
+          svg = QByteArray(open("AppDir/retrosuite.svg", "rb").read())
+          image = QImage(256, 256, QImage.Format_ARGB32)
+          image.fill(0)
+          painter = QPainter(image)
+          QSvgRenderer(svg).render(painter)
+          painter.end()
+          image.save("AppDir/.DirIcon", "PNG")
+          image.save("AppDir/retrosuite.png", "PNG")
+          PY
+
       - name: Build AppImage
         run: |
           set -e
@@ -47,7 +65,7 @@ jobs:
           VERSION="${GITHUB_REF_NAME#v}"
           [ -n "$VERSION" ] || VERSION="$(python3 -c 'import re,sys;print(re.search(r"__version__ = \"([^\"]+)\"", open("retrosuite/__init__.py").read()).group(1))')"
           ARCH=x86_64 ./appimagetool --appimage-extract-and-run AppDir "RetroSuite-$VERSION-x86_64.AppImage"
-          ./RetroSuite-$VERSION-x86_64.AppImage --version || true
+          QT_QPA_PLATFORM=offscreen ./RetroSuite-$VERSION-x86_64.AppImage --version || true
 
       # cdirip ist GPL-2.0 und reines C: hier für Windows kreuzkompilieren
       - name: Build cdirip for Windows
@@ -57,7 +75,7 @@ jobs:
           sudo apt-get install -y -qq gcc-mingw-w64-x86-64 zip
           git clone --depth 1 https://github.com/jozip/cdirip /tmp/cdirip
           cd /tmp/cdirip
-          x86_64-w64-mingw32-gcc -O2 -w -o cdirip.exe *.c
+          x86_64-w64-mingw32-gcc -O2 -w -o cdirip.exe *.c -lcomdlg32 -lshell32 -lole32
           mkdir -p out
           cp cdirip.exe out/
           cp COPYING out/COPYING.txt
