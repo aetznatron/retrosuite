@@ -281,6 +281,34 @@ def pruefe_rom_fall(fall: dict, tmp: str, registry) -> str:
     return f"{fall['name']} ok: {fall['format']} → {fall['endung']}, Warteschlange {job.target_label!r}"
 
 
+def pruefe_kein_konsolenfenster() -> int:
+    """Unter Windows müssen Kindprozesse ohne Konsolenfenster starten (GUI-App)."""
+    from retrosuite import plat
+
+    original = plat.IS_WINDOWS
+    hatte_konstante = hasattr(plat.subprocess, "CREATE_NO_WINDOW")
+    try:
+        plat.subprocess.CREATE_NO_WINDOW = 0x08000000
+        plat.IS_WINDOWS = True
+        zusammen = plat.no_window_flags(0x00000200)          # CREATE_NEW_PROCESS_GROUP
+        if zusammen != (0x00000200 | 0x08000000):
+            print(f"FAIL: keine Fenster-Flags: {zusammen:#x}", file=sys.stderr)
+            return 1
+        if plat.no_window_flags() != 0x08000000:
+            print("FAIL: ohne Vorgabe fehlt CREATE_NO_WINDOW", file=sys.stderr)
+            return 1
+        plat.IS_WINDOWS = False
+        if plat.no_window_flags(0x00000200) != 0x00000200:
+            print("FAIL: unter Linux dürfen die Flags unverändert bleiben", file=sys.stderr)
+            return 1
+    finally:
+        plat.IS_WINDOWS = original
+        if not hatte_konstante:
+            del plat.subprocess.CREATE_NO_WINDOW
+    print("fenster ok: CREATE_NO_WINDOW wird gesetzt, unter Linux bleibt alles unverändert")
+    return 0
+
+
 def main() -> int:
     registry = tools.ToolRegistry()
     print("Werkzeuge:", registry.summary())
@@ -3591,6 +3619,8 @@ def main() -> int:
 
     shutil.rmtree(tmp, ignore_errors=True)
 
+    if pruefe_kein_konsolenfenster():
+        return 1
     print("CORE TEST PASSED")
     return 0
 

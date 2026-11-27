@@ -77,3 +77,35 @@ def stop_process(proc: subprocess.Popen, hart: bool = False) -> None:
             proc.send_signal(sig)
         except OSError:
             pass
+
+
+def no_window_flags(existing: int = 0) -> int:
+    """Zusatzflags für Kindprozesse: unter Windows kein Konsolenfenster aufziehen.
+
+    Eine ``--windowed``-Anwendung hat keine Konsole; jeder Aufruf von ``chdman --version``
+    oder ``7z`` würde sonst ein Fenster aufblitzen lassen.
+    """
+    if IS_WINDOWS:
+        return existing | getattr(subprocess, "CREATE_NO_WINDOW", 0)
+    return existing
+
+
+def _install_no_window_popen() -> None:
+    """Alle ``subprocess``-Aufrufe im Prozess ohne Konsolenfenster starten (nur Windows)."""
+    if not IS_WINDOWS:
+        return
+    basis = subprocess.Popen
+    if getattr(basis, "_retrosuite_nowindow", False):
+        return
+
+    class NoWindowPopen(basis):  # type: ignore[misc, valid-type]
+        _retrosuite_nowindow = True
+
+        def __init__(self, *args, **kwargs):
+            kwargs["creationflags"] = no_window_flags(int(kwargs.get("creationflags") or 0))
+            super().__init__(*args, **kwargs)
+
+    subprocess.Popen = NoWindowPopen  # type: ignore[assignment]
+
+
+_install_no_window_popen()
