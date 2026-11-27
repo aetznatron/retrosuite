@@ -35,6 +35,8 @@ class ToolSpec:
     builds: bool = False
     # False = nicht aufrufen, um die Version zu ermitteln (GUI-Programme öffnen dabei Fenster)
     probe_windows: bool = True
+    # False = gibt es unter Windows nicht, taucht dort gar nicht in der Liste auf
+    windows: bool = True
 
 
 SPECS: tuple[ToolSpec, ...] = (
@@ -166,6 +168,7 @@ SPECS: tuple[ToolSpec, ...] = (
     ),
     ToolSpec(
         id="genisoimage",
+        windows=False,          # gibt es unter Windows nicht — dort nicht in der Liste
         source_label="Debian · genisoimage",
         label="genisoimage",
         purpose="ISO9660/UDF schreiben (Fallback)",
@@ -329,6 +332,8 @@ class ToolRegistry:
     def refresh(self) -> None:
         self.tools = {}
         for spec in SPECS:
+            if os.name == "nt" and not spec.windows:
+                continue
             tool = Tool(spec)
             for candidate in _candidate_paths(spec, self.overrides.get(spec.id)):
                 if os.path.isfile(candidate) and os.access(candidate, os.X_OK):
