@@ -53,8 +53,8 @@ jobs:
           curl -fsSL -o appimagetool \
             "https://github.com/AppImage/appimagetool/releases/download/continuous/appimagetool-x86_64.AppImage"
           chmod +x appimagetool
-          VERSION="${GITHUB_REF_NAME#v}"
-          [ -n "$VERSION" ] || VERSION="$(python3 -c 'import re,sys;print(re.search(r"__version__ = \"([^\"]+)\"", open("retrosuite/__init__.py").read()).group(1))')"
+          # Version immer aus dem Paket — bei Branch-Builds wäre GITHUB_REF_NAME "main"
+          VERSION="$(python3 -c 'import re;print(re.search(r"__version__ = \"([^\"]+)\"", open("retrosuite/__init__.py").read()).group(1))')"
           ARCH=x86_64 ./appimagetool --appimage-extract-and-run AppDir "RetroSuite-$VERSION-x86_64.AppImage"
           QT_QPA_PLATFORM=offscreen ./RetroSuite-$VERSION-x86_64.AppImage --version || true
 
