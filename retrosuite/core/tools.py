@@ -11,7 +11,9 @@ import shutil
 import subprocess
 from dataclasses import dataclass, field
 
-APP_DATA = os.environ.get("RETROSUITE_DATA", os.path.expanduser("~/.local/share/retrosuite"))
+from ..plat import data_dir, exe
+
+APP_DATA = data_dir()
 HERE = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 
 
@@ -209,9 +211,9 @@ def _candidate_paths(spec: ToolSpec, override: str | None) -> list[str]:
     if env:
         paths.append(env)
     for name in spec.binaries:
-        paths.append(os.path.join(APP_DATA, "bin", name))
-        paths.append(os.path.join(HERE, "..", "bin", name))
-        found = shutil.which(name)
+        paths.append(os.path.join(APP_DATA, "bin", exe(name)))
+        paths.append(os.path.join(HERE, "..", "bin", exe(name)))
+        found = shutil.which(exe(name)) or shutil.which(name)
         if found:
             paths.append(found)
     return [os.path.abspath(os.path.expanduser(p)) for p in paths]

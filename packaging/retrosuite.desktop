@@ -1,0 +1,10 @@
+[Desktop Entry]
+Type=Application
+Name=Retro Suite
+Comment=Discs and ROMs: detect, convert and verify (CHD, ISO, XISO, PBP, RVZ, CSO, N64, SNES …)
+Exec=retrosuite %F
+Icon=retrosuite
+Terminal=false
+Categories=Utility;FileTools;
+Keywords=iso;xiso;chd;pbp;rvz;cso;disc;rom;retro;
+StartupWMClass=retrosuite

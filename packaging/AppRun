@@ -1,0 +1,17 @@
+#!/bin/sh
+# AppImage entry point: bundled Python, bundled Qt libraries, tool folder on first run.
+HERE="$(dirname "$(readlink -f "$0")")"
+PY="$HERE/usr/python"
+export PYTHONHOME="$PY"
+export PYTHONPATH="$HERE/usr"
+export LD_LIBRARY_PATH="$PY/lib:$PY/lib/python3.12/site-packages/PySide6/Qt/lib${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}"
+export QT_PLUGIN_PATH="$PY/lib/python3.12/site-packages/PySide6/Qt/plugins"
+export QT_QPA_PLATFORM_PLUGIN_PATH="$QT_PLUGIN_PATH/platforms"
+DATA="${RETROSUITE_DATA:-$HOME/.local/share/retrosuite}"
+mkdir -p "$DATA"
+# The tool dialog calls this installer — provide it on first start
+if [ ! -f "$DATA/install.sh" ] && [ -f "$HERE/usr/install.sh" ]; then
+    cp "$HERE/usr/install.sh" "$DATA/install.sh"
+    chmod 0755 "$DATA/install.sh"
+fi
+exec "$PY/bin/python3" -m retrosuite "$@"

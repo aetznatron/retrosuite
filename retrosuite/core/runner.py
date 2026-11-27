@@ -11,6 +11,7 @@ import subprocess
 import threading
 import time
 
+from .. import plat
 from ..i18n import tr, trf
 from . import pipeline, verify
 from . import journal
@@ -86,13 +87,8 @@ class Runner:
 
     @staticmethod
     def _signal_group(proc: subprocess.Popen, sig: int) -> None:
-        try:
-            os.killpg(os.getpgid(proc.pid), sig)
-        except OSError:
-            try:
-                proc.send_signal(sig)
-            except OSError:
-                pass
+        hart = getattr(signal, "SIGKILL", None) == sig
+        plat.stop_process(proc, hart=hart)
 
     def _escalate(self, proc: subprocess.Popen, grace: float = 3.0) -> None:
         deadline = time.time() + grace
@@ -336,7 +332,7 @@ class Runner:
                 stdin=subprocess.PIPE if step.input_text else subprocess.DEVNULL,
                 bufsize=0,
                 cwd=cwd,
-                start_new_session=True,
+                **plat.start_kwargs(),
                 env=child_env(),
             )
         except OSError as exc:

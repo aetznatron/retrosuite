@@ -10,7 +10,9 @@ from __future__ import annotations
 import json
 import os
 
-CONFIG_PATH = os.environ.get("RETROSUITE_CONFIG") or os.path.expanduser("~/.config/retrosuite/settings.json")
+from ..plat import config_dir
+
+CONFIG_PATH = os.environ.get("RETROSUITE_CONFIG") or os.path.join(config_dir(), "settings.json")
 PROFILES_PATH = os.environ.get("RETROSUITE_PROFILES") or os.path.join(
     os.path.dirname(CONFIG_PATH), "profiles.json"
 )

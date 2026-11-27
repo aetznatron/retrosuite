@@ -37,6 +37,7 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
+from ..plat import config_dir
 from .. import APP_NAME, __version__
 from ..core import cueedit, dat as dat_mod, detect, hashutil, inspect, journal, model, pipeline, profiles, runner, tools
 from .cue_dialog import CueDialog
@@ -53,7 +54,7 @@ QLabel#headline { font-size: 16pt; font-weight: 600; }
 QLabel#subhead { color: palette(mid); }
 """
 
-CONFIG_PATH = os.environ.get("RETROSUITE_CONFIG") or os.path.expanduser("~/.config/retrosuite/settings.json")
+CONFIG_PATH = os.environ.get("RETROSUITE_CONFIG") or os.path.join(config_dir(), "settings.json")
 
 QUEUE_COLUMN_DEFAULTS = (260, 170, 100, 160, 340)
 LIBRARY_COLUMN_DEFAULTS = (300, 165, 195, 90, 150)
