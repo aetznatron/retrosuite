@@ -10,7 +10,12 @@ everything lives in `~/.local/share/retrosuite`.
 tabs now: **Konvertieren** (one dropdown picks the target — CHD, ISO, PBP, folder, a ROM byte order —
 and only that target's options are shown) and **Extras** (checksums, DAT verification, playlists,
 packing, cue/M3U editing). Missing tools are installed from inside the app: the tool dialog lists
-every program with its source and an **Installieren**/**Bauen** button, then re-probes itself.
+every program with its source and an **Install**/**Build** button, then re-probes itself.
+
+The interface speaks **English and German** (*Configuration → Language* / *Konfiguration → Sprache*).
+Switching rebuilds the window and keeps the loaded sets; everything else — menu, tabs, target names,
+descriptions, option values, job states — follows the setting. Job log lines from the core stay as
+they are written.
 
 What it handles:
 

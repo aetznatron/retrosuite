@@ -8,7 +8,7 @@ import threading
 import time
 
 from PySide6.QtCore import QProcess, QSettings, Qt, QTimer, QUrl, Signal
-from PySide6.QtGui import QAction, QDesktopServices, QFontDatabase, QKeySequence, QShortcut
+from PySide6.QtGui import QAction, QActionGroup, QDesktopServices, QFontDatabase, QKeySequence, QShortcut
 from PySide6.QtWidgets import (
     QAbstractItemView,
     QApplication,
@@ -40,6 +40,7 @@ from PySide6.QtWidgets import (
 from .. import APP_NAME, __version__
 from ..core import cueedit, dat as dat_mod, detect, hashutil, inspect, journal, model, pipeline, profiles, runner, tools
 from .cue_dialog import CueDialog
+from ..i18n import LABELS, LANGUAGES, language, set_language, tr, translate_tree
 from .widgets import TargetCard
 
 STYLESHEET = """
@@ -70,19 +71,20 @@ class ToolsDialog(QDialog):
         self.registry = registry
         self.runner: QProcess | None = None
         self._hints: list[str] = []
-        self.setWindowTitle("Werkzeugstatus")
+        self.setWindowTitle(tr("Werkzeugstatus"))
         self.resize(1100, 580)
         layout = QVBoxLayout(self)
         self.info = QLabel(
-            "Retro Suite ruft diese Programme auf. Fehlende Werkzeuge holt der Knopf rechts "
-            "aus dem Netz oder baut sie — ohne root, Ablage in "
-            f"{tools.APP_DATA}/bin."
+            tr(
+                "Retro Suite ruft diese Programme auf. Fehlende Werkzeuge holt der Knopf rechts "
+                "aus dem Netz oder baut sie — ohne root, Ablage in {path}."
+            ).format(path=f"{tools.APP_DATA}/bin")
         )
         self.info.setWordWrap(True)
         layout.addWidget(self.info)
 
         self.table = QTableWidget(0, 5)
-        self.table.setHorizontalHeaderLabels(["Werkzeug", "Status", "Quelle", "Pfad", "Aktion"])
+        self.table.setHorizontalHeaderLabels([tr("Werkzeug"), tr("Status"), tr("Quelle"), tr("Pfad"), tr("Aktion")])
         kopf = self.table.horizontalHeader()
         kopf.setStretchLastSection(False)
         kopf.setSectionResizeMode(0, QHeaderView.ResizeToContents)
@@ -104,14 +106,14 @@ class ToolsDialog(QDialog):
         layout.addWidget(self.log, 2)
 
         buttons = QHBoxLayout()
-        self.btn_install_missing = QPushButton("Fehlende installieren")
+        self.btn_install_missing = QPushButton(tr("Fehlende installieren"))
         self.btn_install_missing.clicked.connect(self.install_missing)
         self.btn_install_missing.setToolTip("Holt alle fehlenden Werkzeuge, die der Installer kennt")
-        refresh = QPushButton("Neu prüfen")
+        refresh = QPushButton(tr("Neu prüfen"))
         refresh.clicked.connect(self.reload)
-        copy_cmd = QPushButton("Befehl kopieren")
+        copy_cmd = QPushButton(tr("Befehl kopieren"))
         copy_cmd.clicked.connect(self._copy_hint)
-        self.btn_close = QPushButton("Schließen")
+        self.btn_close = QPushButton(tr("Schließen"))
         self.btn_close.clicked.connect(self.accept)
         buttons.addWidget(self.btn_install_missing)
         buttons.addWidget(refresh)
@@ -132,7 +134,7 @@ class ToolsDialog(QDialog):
             row = self.table.rowCount()
             self.table.insertRow(row)
             self.table.setItem(row, 0, QTableWidgetItem(tool.spec.label))
-            status = QTableWidgetItem(tool.status_text)
+            status = QTableWidgetItem(tr(tool.status_text))
             status.setForeground(Qt.GlobalColor.darkGreen if tool.available else Qt.GlobalColor.darkYellow)
             self.table.setItem(row, 1, status)
             # Quelle: Text kurz, Link zum Projekt, Installationshinweis als Tooltip
@@ -152,20 +154,20 @@ class ToolsDialog(QDialog):
             self._hints.append(tool.spec.install_hint or "")
             knopf = QPushButton()
             if tool.available:
-                knopf.setText("vorhanden")
+                knopf.setText(tr("vorhanden"))
                 knopf.setEnabled(False)
             elif not tool.spec.install_id:
                 # Nur über den Paketmanager zu haben (z. B. genisoimage)
-                knopf.setText("per Paketmanager")
+                knopf.setText(tr("per Paketmanager"))
                 knopf.setToolTip(hinweis or "kein automatischer Weg hinterlegt")
                 knopf.setEnabled(False)
             elif installer is None:
-                knopf.setText("Installer fehlt")
+                knopf.setText(tr("Installer fehlt"))
                 knopf.setToolTip("install.sh aus dem Projekt einmal ausführen")
                 knopf.setEnabled(False)
             else:
                 fehlend += 1
-                knopf.setText("Bauen" if tool.spec.builds else "Installieren")
+                knopf.setText(tr("Bauen") if tool.spec.builds else tr("Installieren"))
                 quelle = "baut" if tool.spec.builds else "holt"
                 knopf.setToolTip(f"{quelle} {tool.spec.label} ohne root nach {tools.APP_DATA}/bin")
                 knopf.clicked.connect(lambda _checked=False, name=tool.spec.install_id: self.install([name]))
@@ -228,10 +230,14 @@ class MainWindow(QMainWindow):
         self.registry = registry
         self.settings = QSettings("aetznatron", "DiscStudio")
         self.config = self._load_config()
+        # Sprache: Umgebungsvariable (Tests) schlägt die Einstellung
+        set_language(os.environ.get("RETROSUITE_LANGUAGE") or self.config.get("language") or None)
         self.sets: dict[str, model.MediaSet] = {}
         self.queue: list[model.Job] = []
         self.events: queue_module.Queue = queue_module.Queue()
         self.runner: runner.Runner | None = None
+        self.restart_wanted = False
+        self.restart_paths: list[str] = []
         self.current_set: model.MediaSet | None = None
         self.cards: list[TargetCard] = []
         self._done_sources: set[str] = set()
@@ -248,6 +254,7 @@ class MainWindow(QMainWindow):
         self.resize(1300, 940)
         self._build_ui()
         self._build_menu()
+        translate_tree(self)
         self._restore_column_widths()
         self._timer = QTimer(self)
         self._timer.timeout.connect(self._drain_events)
@@ -598,9 +605,21 @@ class MainWindow(QMainWindow):
 
         file_menu.addAction("Prüfsumme der Datei anzeigen …", lambda: self.show_checksum("SHA-256"))
         tools_menu = menu.addMenu("&Konfiguration")
-        act_tools = QAction("Werkzeugstatus…", self)
+        act_tools = QAction(tr("Werkzeugstatus…"), self)
         act_tools.triggered.connect(self.open_tools)
         tools_menu.addAction(act_tools)
+
+        # Sprache: Umschalten baut das Fenster neu auf (die Bibliothek wird mitgenommen)
+        lang_menu = tools_menu.addMenu(tr("Sprache"))
+        gruppe = QActionGroup(self)
+        gruppe.setExclusive(True)
+        for code in LANGUAGES:
+            eintrag = QAction(LABELS[code], self)
+            eintrag.setCheckable(True)
+            eintrag.setChecked(code == language())
+            eintrag.triggered.connect(lambda _checked=False, k=code: self.change_language(k))
+            gruppe.addAction(eintrag)
+            lang_menu.addAction(eintrag)
 
         # Starten/Stoppen ohne Menü: die Kürzel bleiben als Kurzbefehle am Fenster
         QShortcut(QKeySequence("F5"), self, activated=self.start_queue)
@@ -615,6 +634,16 @@ class MainWindow(QMainWindow):
     def open_tools(self) -> None:
         dialog = ToolsDialog(self.registry, self)
         dialog.exec()
+
+    def change_language(self, code: str) -> None:
+        """Sprache wechseln: Einstellung speichern und das Fenster neu aufbauen."""
+        if code == language():
+            return
+        self.config["language"] = code
+        self._save_config()
+        self.restart_wanted = True
+        self.restart_paths = [satz.primary for satz in self.sets.values()]
+        QApplication.quit()
 
     def show_about(self) -> None:
         QMessageBox.about(
@@ -684,7 +713,11 @@ class MainWindow(QMainWindow):
             self.sets[media_set.uid] = media_set
             added += 1
         self._refresh_library()
-        self.status_label.setText(f"{added} Set(s) hinzugefügt — {len(self.sets)} in der Bibliothek.")
+        self.status_label.setText(
+            tr("{added} Set(s) hinzugefügt — {total} in der Bibliothek.").format(
+                added=added, total=len(self.sets)
+            )
+        )
         for media_set in found:
             if media_set.detection and media_set.detection.note:
                 self._append_log(f"! {media_set.name}: {media_set.detection.note}")
@@ -1091,8 +1124,8 @@ class MainWindow(QMainWindow):
             voll = card.target.label_for(media_set.platform, self._rom_state(media_set))
             name = voll if kurz[card.target.id] in mehrfach else kurz[card.target.id]
             if not card.radio.isEnabled():
-                name += "  (nicht möglich)"
-            self.convert_pick.addItem(name, card.target.id)
+                name += "  " + tr("(nicht möglich)")
+            self.convert_pick.addItem(tr(name), card.target.id)
         gewaehlt = next(
             (card.target.id for card in self.cards if card.is_checked() and getattr(card.target, "panel", "convert") == "convert"),
             None,
@@ -1167,7 +1200,10 @@ class MainWindow(QMainWindow):
 
     def _update_enqueue_label(self) -> None:
         count = len(self._selected_sets())
-        self.btn_enqueue.setText(f"In Warteschlange ({count})" if count > 1 else "In Warteschlange")
+        if count > 1:
+            self.btn_enqueue.setText(tr("In Warteschlange ({count})").format(count=count))
+        else:
+            self.btn_enqueue.setText(tr("In Warteschlange"))
 
     # -- queue ------------------------------------------------------------
     def enqueue(self) -> None:
@@ -1237,7 +1273,7 @@ class MainWindow(QMainWindow):
         name_item.setData(Qt.UserRole, job.uid)
         self.queue_table.setItem(row, 0, name_item)
         self.queue_table.setItem(row, 1, QTableWidgetItem(job.target_label))
-        self.queue_table.setItem(row, 2, QTableWidgetItem(job.status))
+        self.queue_table.setItem(row, 2, QTableWidgetItem(tr(job.status)))
         progress = QProgressBar()
         progress.setRange(0, 1000)
         progress.setValue(0)
@@ -1300,7 +1336,7 @@ class MainWindow(QMainWindow):
         matches = profiles.for_platform(profiles.load(), platform)
         self.profile_box.blockSignals(True)
         self.profile_box.clear()
-        self.profile_box.addItem("Profil …", "")
+        self.profile_box.addItem(tr("Profil …"), "")
         for profile in matches:
             self.profile_box.addItem(profile["name"], profile["name"])
         self.profile_box.blockSignals(False)
@@ -1533,7 +1569,7 @@ class MainWindow(QMainWindow):
             job.started = 0.0
             row = self._row_for(job)
             if row >= 0:
-                self.queue_table.item(row, 2).setText(job.status)
+                self.queue_table.item(row, 2).setText(tr(job.status))
                 self.queue_table.item(row, 4).setText("")
                 self.queue_table.cellWidget(row, 3).setValue(0)
         self.runner = runner.Runner(self.registry, pending, self.events)
@@ -1588,7 +1624,7 @@ class MainWindow(QMainWindow):
             return
         status_item = self.queue_table.item(row, 2)
         if status_item:
-            status_item.setText(job.status)
+            status_item.setText(tr(job.status))
         detail_item = self.queue_table.item(row, 4)
         if detail_item:
             detail_item.setText(job.detail or "")

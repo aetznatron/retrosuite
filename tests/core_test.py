@@ -9,6 +9,7 @@ import dataclasses
 import hashlib
 import json
 import os
+os.environ.setdefault("RETROSUITE_LANGUAGE", "de")  # Tests prüfen die deutschen Texte
 import queue
 import shutil
 import struct

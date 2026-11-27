@@ -35,11 +35,18 @@ def main(argv: list[str] | None = None) -> int:
 
     from .ui.main_window import MainWindow
 
-    window = MainWindow(registry)
-    if args.paths:
-        window.add_paths(args.paths)
-    window.show()
-    return app.exec()
+    pfade = list(args.paths)
+    while True:
+        window = MainWindow(registry)
+        if pfade:
+            window.add_paths(pfade)
+        window.show()
+        code = app.exec()
+        # Sprachwechsel: Fenster neu bauen und die geladenen Sets mitnehmen
+        if getattr(window, "restart_wanted", False):
+            pfade = list(window.restart_paths)
+            continue
+        return code
 
 
 if __name__ == "__main__":

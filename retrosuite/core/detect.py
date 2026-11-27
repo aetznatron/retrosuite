@@ -13,6 +13,8 @@ import tempfile
 import zipfile
 from dataclasses import dataclass
 
+from ..i18n import tr
+
 HEADER_OFFSET = 0x10000
 OPTIMIZED_TAG_OFFSET = 31337
 XISO_MAGIC = b"MICROSOFT*XBOX*MEDIA"
@@ -520,11 +522,11 @@ def cue_platform(cue_path: str) -> tuple[str | None, str]:
     info = iso_disc_info(cue_path, reader=read)
     if info and info.get("platform"):
         parts = [f"{key}: {info[key]}" for key in ("system_cnf", "system_id", "volume_id") if info.get(key)]
-        return info["platform"], "Disc-Kennung " + (", ".join(parts) or "gefunden")
+        return info["platform"], tr("Disc-Kennung ") + (", ".join(parts) or tr("gefunden"))
     if info:
         parts = [f"{key}: {info[key]}" for key in ("system_id", "volume_id") if info.get(key)]
         if parts:
-            return None, "Disc-Kennung ohne Plattformzuordnung (" + ", ".join(parts) + ")"
+            return None, tr("Disc-Kennung ohne Plattformzuordnung (") + ", ".join(parts) + ")"
     if start > 0:
         composer = cueinfo.parse(cue_path)
         return (
@@ -862,7 +864,7 @@ def pbp_note(path: str) -> tuple[str | None, str]:
         parts.append(str(info["TITLE"]))
     disc_id = str(info.get("DISC_ID") or "").strip()
     if disc_id:
-        parts.append(f"Disc-Kennung {disc_id}")
+        parts.append(tr("Disc-Kennung ") + str(disc_id))
     category = str(info.get("CATEGORY") or "").strip()
     if category:
         parts.append(f"Kategorie {category}")
@@ -1222,19 +1224,19 @@ def _probe_chd(path: str, size: int, head: bytes) -> Detection | None:
         if disc:
             parts = [f"{key}: {disc[key]}" for key in ("system_id", "volume_id") if disc.get(key)]
             if platform:
-                note = "Disc-Kennung " + (", ".join(parts) or "gefunden")
+                note = tr("Disc-Kennung ") + (", ".join(parts) or tr("gefunden"))
             elif parts:
-                note = "Disc-Kennung ohne Plattformzuordnung (" + ", ".join(parts) + ")"
+                note = tr("Disc-Kennung ohne Plattformzuordnung (") + ", ".join(parts) + ")"
         if platform in (None, "ps1", "psp"):
             iso = iso_disc_info(path, chd=True)
             if iso and iso.get("platform"):
                 platform = iso["platform"]
                 boot = (iso.get("system_cnf") or iso.get("system_id") or "").strip()
-                note = f"Bootzeile {boot}" if boot else "Disc-Kennung im Image gefunden"
+                note = (tr("Bootzeile ") + str(boot)) if boot else tr("Disc-Kennung im Image gefunden")
             elif iso:
                 parts = [f"{key}: {iso[key]}" for key in ("system_id", "volume_id") if iso.get(key)]
                 if parts:
-                    note = "Disc-Kennung " + ", ".join(parts)
+                    note = tr("Disc-Kennung ") + ", ".join(parts)
             else:
                 note = "keine ISO9660-Struktur gefunden (kein Disc-Image?)"
             if platform is None:
@@ -1261,11 +1263,11 @@ def _probe_chd(path: str, size: int, head: bytes) -> Detection | None:
         if iso and iso.get("platform"):
             platform = iso["platform"]
             boot = (iso.get("system_cnf") or iso.get("marker") or iso.get("system_id") or "").strip()
-            note = f"Bootzeile {boot}" if boot else "Disc-Kennung im Image gefunden"
+            note = (tr("Bootzeile ") + str(boot)) if boot else tr("Disc-Kennung im Image gefunden")
         elif iso:
             parts = [f"{key}: {iso[key]}" for key in ("system_id", "volume_id") if iso.get(key)]
             if parts:
-                note = "Disc-Kennung " + ", ".join(parts)
+                note = tr("Disc-Kennung ") + ", ".join(parts)
         else:
             note = "keine ISO9660-Struktur gefunden"
     return Detection("chd", layout=layout, platform=platform, note=note)

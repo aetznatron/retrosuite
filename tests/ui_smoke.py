@@ -6,6 +6,7 @@
 from __future__ import annotations
 
 import os
+os.environ.setdefault("RETROSUITE_LANGUAGE", "de")  # Tests prüfen die deutschen Texte
 import shutil
 import subprocess
 import sys

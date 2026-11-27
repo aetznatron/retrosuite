@@ -20,6 +20,8 @@ from PySide6.QtWidgets import (
 from ..core.model import Option, Target
 
 
+from ..i18n import tr
+
 class OptionRow(QWidget):
     """One option of a target, rendered according to its kind."""
 
@@ -31,14 +33,16 @@ class OptionRow(QWidget):
         layout.setSpacing(6)
 
         if option.kind == "bool":
-            self.widget = QCheckBox(option.label)
+            self.widget = QCheckBox(tr(option.label))
             self.widget.setChecked(bool(value))
             layout.addWidget(self.widget)
         elif option.kind == "choice":
-            layout.addWidget(QLabel(option.label))
+            layout.addWidget(QLabel(tr(option.label)))
             self.widget = QComboBox()
             choices = list(option.choices_for(platform, state))
-            self.widget.addItems(choices)
+            # Anzeige übersetzt, Wert bleibt deutsch in itemData
+            for wahl in choices:
+                self.widget.addItem(tr(str(wahl)), str(wahl))
             current = str(value or option.default_for(platform, state) or "")
             if current in choices:
                 self.widget.setCurrentIndex(choices.index(current))
@@ -47,19 +51,19 @@ class OptionRow(QWidget):
             layout.addWidget(self.widget)
             layout.addStretch(1)
         elif option.kind == "int":
-            layout.addWidget(QLabel(option.label))
+            layout.addWidget(QLabel(tr(option.label)))
             self.widget = QSpinBox()
             self.widget.setRange(option.minimum, option.maximum)
             self.widget.setValue(int(value if value is not None else option.default))
             layout.addWidget(self.widget)
             layout.addStretch(1)
         else:
-            layout.addWidget(QLabel(option.label))
+            layout.addWidget(QLabel(tr(option.label)))
             self.widget = QLineEdit(str(value or ""))
-            self.widget.setPlaceholderText(option.help)
+            self.widget.setPlaceholderText(tr(option.help))
             layout.addWidget(self.widget, 1)
             if option.key.endswith("_dir"):
-                browse = QPushButton("Wählen…")
+                browse = QPushButton(tr("Wählen…"))
                 browse.setAutoDefault(False)
                 browse.clicked.connect(self._browse)
                 layout.addWidget(browse)
@@ -67,7 +71,7 @@ class OptionRow(QWidget):
             self.widget.setToolTip(option.help)
 
     def _browse(self) -> None:
-        folder = QFileDialog.getExistingDirectory(self, "Ordner wählen", self.widget.text() or "")
+        folder = QFileDialog.getExistingDirectory(self, tr("Ordner wählen"), self.widget.text() or "")
         if folder:
             self.widget.setText(folder)
 
@@ -77,7 +81,7 @@ class OptionRow(QWidget):
         if self.option.kind == "int":
             return self.widget.value()
         if self.option.kind == "choice":
-            return self.widget.currentText()
+            return self.widget.currentData() or self.widget.currentText()
         return self.widget.text()
 
 
@@ -110,7 +114,7 @@ class TargetCard(QFrame):
 
         header = QHBoxLayout()
         self.state = state
-        self.radio = QRadioButton(target.label_for(platform, state))
+        self.radio = QRadioButton(tr(target.label_for(platform, state)))
         font = self.radio.font()
         font.setBold(True)
         self.radio.setFont(font)
@@ -118,19 +122,19 @@ class TargetCard(QFrame):
         self.radio.toggled.connect(self._on_toggled)
         header.addWidget(self.radio)
         header.addStretch(1)
-        badge = QLabel(target.produces)
+        badge = QLabel(tr(target.produces))
         badge.setObjectName("badge")
         self.badge = badge
         header.addWidget(badge)
         layout.addLayout(header)
 
-        description = QLabel(target.description)
+        description = QLabel(tr(target.description))
         description.setWordWrap(True)
         description.setObjectName("muted")
         layout.addWidget(description)
 
         if not usable:
-            status = QLabel("— " + reason)
+            status = QLabel("— " + tr(reason))
             status.setObjectName("blocked")
             status.setWordWrap(True)
             layout.addWidget(status)
@@ -155,7 +159,7 @@ class TargetCard(QFrame):
         for row in self._rows:
             if row.option.key == key and row.option.kind == "choice":
                 combo = row.widget
-                return tuple(combo.itemText(index) for index in range(combo.count()))
+                return tuple(str(combo.itemData(index) or combo.itemText(index)) for index in range(combo.count()))
         return ()
 
     def set_header_visible(self, sichtbar: bool) -> None:
@@ -193,7 +197,7 @@ class TargetCard(QFrame):
             elif row.option.kind == "int":
                 row.widget.setValue(int(value))
             elif row.option.kind == "choice":
-                index = row.widget.findText(str(value))
+                index = row.widget.findData(str(value))
                 if index >= 0:
                     row.widget.setCurrentIndex(index)
             else:

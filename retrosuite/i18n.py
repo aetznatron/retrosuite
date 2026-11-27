@@ -1,0 +1,365 @@
+"""Übersetzung der Oberfläche.
+
+Deutsch ist die Quelle: die deutschen Texte im Code sind zugleich die Schlüssel.
+Fehlt ein Eintrag, bleibt der deutsche Text stehen — die Oberfläche bricht nie.
+
+Sprache: ``RETROSUITE_LANGUAGE`` (Umgebungsvariable, für Tests) oder die Einstellung
+``language`` in der Konfiguration. Standard ist Englisch.
+"""
+from __future__ import annotations
+
+import os
+
+LANGUAGES = ("en", "de")
+LABELS = {"en": "English", "de": "Deutsch"}
+DEFAULT = "en"
+
+_language = os.environ.get("RETROSUITE_LANGUAGE") or DEFAULT
+if _language not in LANGUAGES:
+    _language = DEFAULT
+
+# Deutsche Quelle → Englisch
+EN: dict[str, str] = {
+    # --- Fenster, Menüs, Reiter -------------------------------------------
+    "(nicht möglich)": "(not possible)",
+    "&Datei": "&File",
+    "&Hilfe": "&Help",
+    "&Konfiguration": "&Configuration",
+    "Beenden": "Quit",
+    "Über Retro Suite": "About Retro Suite",
+    "Werkzeugstatus…": "Tool status…",
+    "Sprache": "Language",
+    "Konvertieren": "Convert",
+    "Extras": "Extras",
+    "Dateien hinzufügen": "Add files",
+    "Dateien hinzufügen…": "Add files…",
+    "Ordner hinzufügen": "Add folder",
+    "Ordner hinzufügen…": "Add folder…",
+    "Entfernen": "Remove",
+    "Leeren": "Clear",
+    "Prüfsumme der Datei anzeigen …": "Show the file's checksum …",
+    "Discs und ROMs erkennen, umwandeln, prüfen — ein Set nach dem anderen":
+        "Detect, convert and verify discs and ROMs — one set at a time",
+    "Dateien oder Ordner hierher ziehen · erkannt wird am Inhalt, nicht an der Endung":
+        "Drag files or folders here · detection is by content, not by extension",
+    "Vorhandene Werkzeuge prüfen": "Check installed tools",
+    # --- Kopfzeile, Bibliothek, Warteschlange ------------------------------
+    "Profil …": "Profile …",
+    "Profil speichern": "Save profile",
+    "Set": "Set",
+    "Plattform": "Platform",
+    "Format": "Format",
+    "Umfang": "Scope",
+    "Detail": "Detail",
+    "Ziel": "Target",
+    "Status": "Status",
+    "Fortschritt": "Progress",
+    "Aufträge & Verlauf": "Jobs & history",
+    "Verlauf": "History",
+    "Aus Verlauf fortsetzen": "Resume from history",
+    "Trockenlauf": "Dry run",
+    "Starten": "Start",
+    "Stoppen": "Stop",
+    "Protokoll": "Log",
+    "Nach dem Lauf prüfen": "Verify after the run",
+    "In Warteschlange": "Add to queue",
+    "Inhalt ansehen": "View contents",
+    "Cue/M3U bearbeiten": "Edit cue/M3U",
+    "Erledigte überspringen": "Skip finished sets",
+    "In Warteschlange ({count})": "Add to queue ({count})",
+    # --- Zustände der Aufträge -------------------------------------------
+    "wartet": "waiting",
+    "läuft": "running",
+    "fertig": "done",
+    "Fehler": "error",
+    "abgebrochen": "cancelled",
+    "übersprungen": "skipped",
+    "Bereit.": "Ready.",
+    "Disc-Kennung im Image gefunden": "Disc ID found in the image",
+    "Disc-Kennung gefunden": "Disc ID found",
+    "gefunden": "found",
+    "{added} Set(s) hinzugefügt — {total} in der Bibliothek.":
+        "{added} set(s) added — {total} in the library.",
+    "Prüfsumme erstellen": "Create checksum",
+    "Anzeigen": "Show",
+    "DAT wählen…": "Choose DAT…",
+    "DAT-Prüfung": "DAT verification",
+    "Prüfen": "Check",
+    "Wählen…": "Choose…",
+    "Ordner wählen": "Choose folder",
+    # --- Ziele und Beschreibungen ----------------------------------------
+    "Aktion": "Action",
+    "Quelle": "Source",
+    "Pfad": "Path",
+    "Werkzeug": "Tool",
+    "vorhanden": "present",
+    "fehlt": "missing",
+    "Installieren": "Install",
+    "Bauen": "Build",
+    "per Paketmanager": "via package manager",
+    "Installer fehlt": "installer missing",
+    "Fehlende installieren": "Install missing",
+    "Neu prüfen": "Check again",
+    "Befehl kopieren": "Copy command",
+    "Schließen": "Close",
+    "Werkzeugstatus": "Tool status",
+    "Retro Suite ruft diese Programme auf. Fehlende Werkzeuge holt der Knopf rechts aus dem Netz oder baut sie — ohne root, Ablage in {path}.":
+        "Retro Suite calls these programs. The button on the right fetches missing ones from the internet "
+        "or builds them — no root needed, stored in {path}.",
+    "Ordner": "Folder",
+    "Packen": "Pack",
+    "Entpacken": "Extract",
+    "M3U-Playlist erzeugen": "Create an M3U playlist",
+    # --- Ziele (Konvertierungen) -----------------------------------------
+    "Konvertiere zu CHD (CD)": "Convert to CHD (CD)",
+    "Konvertiere zu CHD (DVD)": "Convert to CHD (DVD)",
+    "Konvertiere zu ISO": "Convert to ISO",
+    "Konvertiere zu CSO/ZSO": "Convert to CSO/ZSO",
+    "Konvertiere zu CUE + BIN": "Convert to CUE + BIN",
+    "Konvertiere zu CUE/BIN": "Convert to CUE/BIN",
+    "Konvertiere zu CUE/BIN / ISO": "Convert to CUE/BIN / ISO",
+    "Konvertiere zu GDI / CUE+BIN": "Convert to GDI / CUE+BIN",
+    "Konvertiere zu ISO-Teilen (4 GB)": "Convert to ISO parts (4 GB)",
+    "Konvertiere zu Ordner": "Convert to folder",
+    "Konvertiere zu PBP": "Convert to PBP",
+    "Konvertiere zu RVZ": "Convert to RVZ",
+    "Konvertiere zu WBFS": "Convert to WBFS",
+    "Konvertiere zu WIA": "Convert to WIA",
+    "Konvertiere zu XISO": "Convert to XISO",
+    "Konvertiere zu .z64 / .v64 / .n64": "Convert to .z64 / .v64 / .n64",
+    "Konvertiere zu .j64 / .jag": "Convert to .j64 / .jag",
+    "Konvertiere zu .sfc / .smc / .snes": "Convert to .sfc / .smc / .snes",
+    "Konvertiere zu .md / .gen / .smd / .bin": "Convert to .md / .gen / .smd / .bin",
+    # --- Beschreibungen der Ziele ----------------------------------------
+    "CUE/GDI verlustfrei komprimieren (PS1, Dreamcast, Saturn, Mega-CD, PCE)":
+        "Compress CUE/GDI losslessly (PS1, Dreamcast, Saturn, Mega-CD, PCE)",
+    "ISO einer CD-Konsole verlustfrei komprimieren (PS1, Saturn, Mega-CD …)":
+        "Compress a CD console ISO losslessly (PS1, Saturn, Mega-CD …)",
+    "DVD-ISO verlustfrei komprimieren (PS2, PSP-UMD, DVD-Systeme)":
+        "Compress a DVD ISO losslessly (PS2, PSP UMD, DVD systems)",
+    "CD-CHD als CUE + BIN oder als ISO9660-ISO ausgeben":
+        "Write a CD CHD as CUE + BIN or as an ISO9660 image",
+    "DVD-CHD zurück zu ISO": "DVD CHD back to ISO",
+    "Dateien der Disc in einen Ordner schreiben (CUE, CHD, PBP)":
+        "Write the disc's files into a folder (CUE, CHD, PBP)",
+    "Image in seine Dateien auspacken": "Extract the image into its files",
+    "ISO9660-/UDF-Image in seine Dateien auspacken (PS2, PSP, Daten-Discs)":
+        "Extract an ISO9660/UDF image into its files (PS2, PSP, data discs)",
+    "ISO als CUE + BIN mit MODE1-Rohsektoren schreiben (EDC/ECC berechnet)":
+        "Write an ISO as CUE + BIN with MODE1 raw sectors (EDC/ECC computed)",
+    "ISO als CSO (Deflate) oder ZSO (LZ4) schreiben — PSP, PS2-ISOs":
+        "Write an ISO as CSO (deflate) or ZSO (LZ4) — PSP, PS2 ISOs",
+    "CSO/ZSO zurück in eine ISO umwandeln": "Convert CSO/ZSO back into an ISO",
+    "PS2-CHD direkt nach CSO oder ZSO, über eine temporäre ISO":
+        "Turn a PS2 CHD into CSO or ZSO via a temporary ISO",
+    "PS1-CUE/BIN als EBOOT bauen (Mehrfach-Disc: eine Datei; PSP, PS3, RetroArch)":
+        "Build an EBOOT from PS1 CUE/BIN (multi-disc: one file; PSP, PS3, RetroArch)",
+    "PS1-CHD über eine temporäre CUE/BIN als EBOOT bauen":
+        "Build an EBOOT from a PS1 CHD via a temporary CUE/BIN",
+    "PS1-ISO über eine Rohspur (MODE1/2352, EDC/ECC) als EBOOT bauen":
+        "Build an EBOOT from a PS1 ISO via a raw track (MODE1/2352, EDC/ECC)",
+    "EBOOT wieder als CUE + BIN auspacken (alle Discs)":
+        "Extract the EBOOT back to CUE + BIN (all discs)",
+    "EBOOT auspacken und als CD-CHD schreiben": "Extract the EBOOT and write a CD CHD",
+    "EBOOT auspacken und als ISO9660-Image schreiben":
+        "Extract the EBOOT and write an ISO9660 image",
+    "Archiv (ZIP, 7z, RAR) in einen Ordner auspacken — nichts wird umgewandelt":
+        "Extract an archive (ZIP, 7z, RAR) into a folder — nothing is converted",
+    "ROM in ein Archiv packen — ein Mitglied mit dem Dateinamen der Quelle":
+        "Pack a ROM into an archive — one member named after the source file",
+    "Mehrere ausgewählte Discs eines Spiels in eine Playlist schreiben (Reihenfolge = Bibliothek)":
+        "Write several selected discs of one game into a playlist (order = library)",
+    "Image neu schreiben und verkleinern: Padding (und bei der Xbox die Videopartition) fällt weg":
+        "Rewrite the image smaller: padding (and on Xbox the video partition) is dropped",
+    "XISO als .iso schreiben (bytegleich; ohne neu zu packen)":
+        "Write the XISO as .iso (byte-identical, without repacking)",
+    "Ordner zu einem Xbox-Image packen": "Pack a folder into an Xbox image",
+    "DiscJuggler-Image (.cdi) auspacken — GDI für GDEMU/MODE, CUE+BIN je Session oder ISO/2048":
+        "Extract a DiscJuggler image (.cdi) — GDI for GDEMU/MODE, CUE+BIN per session, or ISO/2048",
+    "PS3-ISO in einen JB-Ordner (PS3_GAME) auspacken":
+        "Extract a PS3 ISO into a JB folder (PS3_GAME)",
+    "PS3-Ordner (JB-Format) als ISO schreiben — Volume-Label PS3VOLUME, große Dateien erlaubt":
+        "Write a PS3 folder (JB layout) as ISO — volume label PS3VOLUME, large files allowed",
+    "PS3-ISO für FAT32-Medien in 4-GB-Teile zerlegen (multiman liest sie wieder zusammen)":
+        "Split a PS3 ISO into 4 GB parts for FAT32 media (multiman rejoins them)",
+    "Ordner als ISO9660-Image schreiben (PS2, PSP, Daten-Discs)":
+        "Write a folder as an ISO9660 image (PS2, PSP, data discs)",
+    "GameCube-/Wii-Image verlustfrei komprimieren (Dolphin, RetroArch)":
+        "Compress a GameCube/Wii image losslessly (Dolphin, RetroArch)",
+    "RVZ zurück in eine ISO umwandeln": "Convert RVZ back into an ISO",
+    "RVZ über eine temporäre ISO als WBFS schreiben (ISO wird danach gelöscht)":
+        "Write RVZ as WBFS via a temporary ISO (the ISO is deleted afterwards)",
+    "RVZ über eine temporäre ISO als WIA archivieren (ISO wird danach gelöscht)":
+        "Archive RVZ as WIA via a temporary ISO (the ISO is deleted afterwards)",
+    "WBFS zurück in eine ISO umwandeln": "Convert WBFS back into an ISO",
+    "WBFS über eine temporäre ISO als WIA archivieren (ISO wird danach gelöscht)":
+        "Archive WBFS as WIA via a temporary ISO (the ISO is deleted afterwards)",
+    "WBFS über eine temporäre ISO in RVZ umpacken (ISO wird danach gelöscht)":
+        "Repack WBFS into RVZ via a temporary ISO (the ISO is deleted afterwards)",
+    "WIA zurück in eine ISO umwandeln": "Convert WIA back into an ISO",
+    "WIA über eine temporäre ISO in RVZ umpacken (ISO wird danach gelöscht)":
+        "Repack WIA into RVZ via a temporary ISO (the ISO is deleted afterwards)",
+    "Wii-Image für USB-Loader umpacken (scrubbt den Rest weg)":
+        "Repack a Wii image for USB loaders (scrubs the rest)",
+    "Wii-Image komprimiert archivieren": "Archive a Wii image compressed",
+    "Bytereihenfolge eines Nintendo-64-ROMs ändern — Größe und Inhalt bleiben gleich":
+        "Change the byte order of a Nintendo 64 ROM — size and content stay the same",
+    "Bytereihenfolge eines Jaguar-ROMs ändern — Standard (.j64) oder byte-getauscht (.jag)":
+        "Change the byte order of a Jaguar ROM — standard (.j64) or byte-swapped (.jag)",
+    "SNES-ROM auf eine andere Endung bringen — .smc mit 512-Byte-Kopierkopf, .sfc/.snes ohne; "
+    "die Nutzdaten bleiben bytegleich":
+        "Rename a SNES ROM to another extension — .smc with a 512-byte copier header, .sfc/.snes "
+        "without; the payload stays byte-identical",
+    "Mega-Drive-/32X-ROM auf eine andere Endung bringen — .md/.gen/.bin sind dasselbe Rohabbild, "
+    ".smd ist das verschachtelte Super-Magic-Drive-Format mit 512-Byte-Kopf":
+        "Rename a Mega Drive/32X ROM to another extension — .md/.gen/.bin are the same raw image, "
+        ".smd is the interleaved Super Magic Drive format with a 512-byte header",
+    # --- Optionen: Beschriftungen ----------------------------------------
+    "Kompression": "Compression",
+    "Hunk-Größe in Bytes (0 = automatisch)": "Hunk size in bytes (0 = automatic)",
+    "Blockgröße": "Block size",
+    "Zielordner (leer = neben der Quelle)": "Target folder (empty = next to the source)",
+    "Zielordner (leer = neben der ersten Quelle)": "Target folder (empty = next to the first source)",
+    "Zielordner (leer = neben dem Image)": "Target folder (empty = next to the image)",
+    "Zielordner (leer = neben dem Ordner)": "Target folder (empty = next to the folder)",
+    "Zielordner (leer = neben dem Archiv)": "Target folder (empty = next to the archive)",
+    "Zielordner für die Teile (leer = neben dem Image)":
+        "Target folder for the parts (empty = next to the image)",
+    "Volume-Label (leer = Ordnername)": "Volume label (empty = folder name)",
+    "Dateiname (leer = Ordnername.iso)": "File name (empty = folder name.iso)",
+    "Dateiname (leer = Ordnername + .iso)": "File name (empty = folder name + .iso)",
+    "Playlist-Name (leer = aus dem Dateinamen)": "Playlist name (empty = from the file name)",
+    "EBOOT-Titel (leer = Disc 1 aus der PSXPackager-Datenbank)":
+        "EBOOT title (empty = disc 1 from the PSXPackager database)",
+    "M3U-Playlist für Mehrfach-Discs anlegen": "Create an M3U playlist for multi-disc sets",
+    "Pro Image einen Unterordner": "One subfolder per image",
+    "Nur Daten (scrub)": "Data only (scrub)",
+    "Auf benötigte Größe kürzen (--trunc)": "Truncate to the required size (--trunc)",
+    "Alte Fassung (.old) nach Erfolg löschen (-D)": "Delete the old copy (.old) after success (-D)",
+    "XBE-Media-Patch deaktivieren (-m)": "Disable the XBE media patch (-m)",
+    "Ordner $SystemUpdate überspringen (-s)": "Skip the $SystemUpdate folder (-s)",
+    "Als PSP-Ordner anlegen (EBOOT.PBP im Spielordner)":
+        "Create as PSP folder (EBOOT.PBP inside the game folder)",
+    "Alles (1:1) (--raw)": "Everything (1:1) (--raw)",
+    # --- Optionen: Werte --------------------------------------------------
+    "Standard": "Default",
+    "Standard (LZMA 5)": "Default (LZMA 5)",
+    "Standard (kleinste)": "Default (smallest)",
+    "5 (Standard)": "5 (default)",
+    "0 (ohne)": "0 (none)",
+    "keine": "none",
+    "keine (nur Container)": "none (container only)",
+    "Schnell (ohne Kompression)": "Fast (no compression)",
+    "Schnell (kürzeste Laufzeit)": "Fast (shortest runtime)",
+    "Schnell (BZIP2 3)": "Fast (BZIP2 3)",
+    "Maximal (langsam)": "Maximum (slow)",
+    "Beste (LZMA 7, kleinste)": "Best (LZMA 7, smallest)",
+    "BZIP2 9 (mittel)": "BZIP2 9 (medium)",
+    "LZMA (cdlz, kleinste)": "LZMA (cdlz, smallest)",
+    "LZMA 9 (kleinste, sehr langsam)": "LZMA 9 (smallest, very slow)",
+    "Deflate (cdzl, schnell)": "Deflate (cdzl, fast)",
+    "FLAC (cdfl, Audio)": "FLAC (cdfl, audio)",
+    "Zstandard (cdzs)": "Zstandard (cdzs)",
+    "Zstandard 5 (Standard)": "Zstandard 5 (default)",
+    "Zstandard 9 (kleiner)": "Zstandard 9 (smaller)",
+    "Zstandard 19 (kleinste, langsam)": "Zstandard 19 (smallest, slow)",
+    "1 (schnell)": "1 (fast)",
+    "9 (kleinste, langsam)": "9 (smallest, slow)",
+    "128 KiB (empfohlen)": "128 KiB (recommended)",
+    "CSO (Deflate, überall lesbar)": "CSO (deflate, readable anywhere)",
+    "ZSO (LZ4, auf der PSP schneller)": "ZSO (LZ4, faster on the PSP)",
+    "CUE + BIN (Spuren je Session, cdirip-Art)": "CUE + BIN (one track per session, cdirip style)",
+    "GDI (Dreamcast, ein Cuesheet)": "GDI (Dreamcast, one cuesheet)",
+    "ISO/2048 (nur Datenspur)": "ISO/2048 (data track only)",
+    "Rock Ridge + Joliet (Standard)": "Rock Ridge + Joliet (default)",
+    "Rock Ridge (ohne Joliet)": "Rock Ridge (without Joliet)",
+    "Joliet (ohne Rock Ridge)": "Joliet (without Rock Ridge)",
+    ".z64 (Big-Endian, NoIntro)": ".z64 (big-endian, NoIntro)",
+    ".v64 (16-Bit getauscht)": ".v64 (16-bit swapped)",
+    ".n64 (Little-Endian)": ".n64 (little-endian)",
+    ".j64 (Standard)": ".j64 (standard)",
+    ".jag (16-Bit getauscht)": ".jag (16-bit swapped)",
+    ".sfc (ohne Kopierkopf)": ".sfc (no copier header)",
+    ".smc (mit 512-Byte-Kopierkopf)": ".smc (512-byte copier header)",
+    ".snes (ohne Kopierkopf)": ".snes (no copier header)",
+    ".md (Rohabbild)": ".md (raw image)",
+    ".gen (Rohabbild, andere Endung)": ".gen (raw image, other extension)",
+    ".bin (Rohabbild, andere Endung)": ".bin (raw image, other extension)",
+    ".32x (Rohabbild, 32X-Modul)": ".32x (raw image, 32X module)",
+    ".smd (Super Magic Drive, verschachtelt)": ".smd (Super Magic Drive, interleaved)",
+}
+
+PREFIXES: tuple[tuple[str, str], ...] = (
+    ("Konvertiere zu ", "Convert to "),
+    ("Disc-Kennung ", "Disc ID "),
+    ("Bootzeile ", "Boot line "),
+)
+
+
+def set_language(code: str | None) -> str:
+    """Sprache setzen; unbekannte Werte fallen auf Englisch zurück."""
+    global _language
+    _language = code if code in LANGUAGES else DEFAULT
+    return _language
+
+
+def language() -> str:
+    return _language
+
+
+def tr(text: str) -> str:
+    """Übersetzt einen deutschen Text; ohne Eintrag bleibt er deutsch."""
+    if not text or _language == "de":
+        return text
+    treffer = EN.get(text)
+    if treffer is not None:
+        return treffer
+    for deutsch, englisch in PREFIXES:
+        if text.startswith(deutsch):
+            return englisch + text[len(deutsch) :]
+    return text
+
+
+def translate_tree(root) -> None:
+    """Übersetzt die festen Texte eines fertig gebauten Widget-Baums."""
+    if _language == "de":
+        return
+    from PySide6.QtGui import QAction
+    from PySide6.QtWidgets import (
+        QAbstractButton,
+        QComboBox,
+        QGroupBox,
+        QLabel,
+        QMenu,
+        QTableWidget,
+        QTabWidget,
+    )
+
+    for label in root.findChildren(QLabel) + root.findChildren(QGroupBox):
+        label.setText(tr(label.text()))
+    for knopf in root.findChildren(QAbstractButton):
+        # Radioknöpfe der Zielkarten tragen den Zielnamen — der wird beim Bau übersetzt
+        knopf.setText(tr(knopf.text()))
+        if knopf.toolTip():
+            knopf.setToolTip(tr(knopf.toolTip()))
+    for action in root.findChildren(QAction):
+        if action.text():
+            action.setText(tr(action.text()))
+        if action.toolTip():
+            action.setToolTip(tr(action.toolTip()))
+    for menu in root.findChildren(QMenu):
+        if menu.title():
+            menu.setTitle(tr(menu.title()))
+    for tabs in root.findChildren(QTabWidget):
+        for index in range(tabs.count()):
+            tabs.setTabText(index, tr(tabs.tabText(index)))
+    for combo in root.findChildren(QComboBox):
+        for index in range(combo.count()):
+            # Werte stehen in itemData, nur die Anzeige wird übersetzt
+            if combo.itemData(index) is not None:
+                combo.setItemText(index, tr(combo.itemText(index)))
+    for tabelle in root.findChildren(QTableWidget):
+        for spalte in range(tabelle.columnCount()):
+            kopf = tabelle.horizontalHeaderItem(spalte)
+            if kopf is not None:
+                kopf.setText(tr(kopf.text()))
