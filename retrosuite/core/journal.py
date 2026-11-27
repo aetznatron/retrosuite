@@ -14,15 +14,14 @@ import os
 import time
 
 from .. import __version__
+from ..plat import cache_base
 
 MONTH_FORMAT = "%Y-%m"
 
 
 def journal_dir() -> str:
     """Ablageort für die Journale (im Cache, damit nichts im Heimverzeichnis liegt)."""
-    base = os.environ.get("RETROSUITE_CACHE") or os.path.join(
-        os.environ.get("XDG_CACHE_HOME") or os.path.expanduser("~/.cache"), "retrosuite"
-    )
+    base = cache_base()
     return os.path.join(base, "journal")
 
 
@@ -253,9 +252,7 @@ def as_text(entries: list[dict] | None = None, limit: int = 300) -> str:
 
 def text_path() -> str:
     """Ablageort der Übersicht im Cache."""
-    base = os.environ.get("RETROSUITE_CACHE") or os.path.join(
-        os.environ.get("XDG_CACHE_HOME") or os.path.expanduser("~/.cache"), "retrosuite"
-    )
+    base = cache_base()
     return os.path.join(base, "verlauf", "Verlauf.txt")
 
 

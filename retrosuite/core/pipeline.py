@@ -8,6 +8,7 @@ import shutil
 import struct
 
 from ..i18n import tr, trf
+from ..plat import cache_base
 from . import detect, model, verify
 from .model import Option, Plan, Step, Target, human_size
 
@@ -1214,8 +1215,7 @@ def _plan_steps(media_set, target: Target, options: dict, registry) -> Plan:
         result.expected_bytes = sum(item.size for item in media_set.files)
         fstype = network_mount(out_dir)
         if fstype:
-            cache = os.environ.get("XDG_CACHE_HOME") or os.path.expanduser("~/.cache")
-            staging = os.path.join(cache, "retrosuite", "chd-staging", os.path.basename(out_path))
+            staging = os.path.join(cache_base(), "chd-staging", os.path.basename(out_path))
             os.makedirs(os.path.dirname(staging), exist_ok=True)
             result.staging = staging
             argv = [binary, command, "-i", primary, "-o", staging] + argv[6:]
@@ -1947,8 +1947,7 @@ def is_fuse_path(path: str) -> bool:
 
 def chain_iso_path(primary: str, uid: str) -> str:
     """Zwischen-ISO für die Ketten WBFS↔RVZ — im Cache, nicht neben dem Ziel."""
-    cache = os.environ.get("XDG_CACHE_HOME") or os.path.expanduser("~/.cache")
-    folder = os.path.join(cache, "retrosuite", "chain")
+    folder = os.path.join(cache_base(), "chain")
     try:
         os.makedirs(folder, exist_ok=True)
     except OSError:
@@ -1958,15 +1957,13 @@ def chain_iso_path(primary: str, uid: str) -> str:
 
 def chain_dir(primary: str, uid: str) -> str:
     """Temporärer Ordner für Ketten, die mehrere Dateien brauchen (CUE + BIN)."""
-    cache = os.environ.get("XDG_CACHE_HOME") or os.path.expanduser("~/.cache")
-    base = os.path.join(cache, "retrosuite", "chain")
+    base = os.path.join(cache_base(), "chain")
     return os.path.join(base, f"{_stem(primary)}-{uid}")
 
 
 def dolphin_user_dir() -> str:
     """Temp-/Benutzerordner für dolphin-tool (``-u``), im Cache statt in $HOME."""
-    cache = os.environ.get("XDG_CACHE_HOME") or os.path.expanduser("~/.cache")
-    path = os.path.join(cache, "retrosuite", "dolphin", "user")
+    path = os.path.join(cache_base(), "dolphin", "user")
     try:
         os.makedirs(path, exist_ok=True)
     except OSError:

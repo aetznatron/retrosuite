@@ -10,6 +10,7 @@ import subprocess
 import tempfile
 
 from .detect import xiso_layout
+from ..plat import cache_base
 
 
 def listing_total(path: str, binary: str | None, timeout: float = 600.0):
@@ -691,8 +692,9 @@ def verify_pbp(plan, binary: str | None) -> tuple[bool, str]:
     source_bins = _disc_bins(plan)
     if not source_bins:
         return False, "Quell-BIN nicht gefunden"
-    cache = os.environ.get("XDG_CACHE_HOME") or os.path.expanduser("~/.cache")
-    folder = tempfile.mkdtemp(prefix="pbpcheck-", dir=os.path.join(cache, "retrosuite") if os.path.isdir(os.path.join(cache, "retrosuite")) else None)
+    lager = cache_base()
+    os.makedirs(lager, exist_ok=True)
+    folder = tempfile.mkdtemp(prefix="pbpcheck-", dir=lager)
     try:
         done = _psxpackager(binary, ["-i", target, "-o", folder, "-x", "-f", "%FILENAME%"])
         if done is None or done.returncode != 0:

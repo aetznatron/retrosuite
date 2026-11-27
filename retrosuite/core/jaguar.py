@@ -17,6 +17,7 @@ import tempfile
 import zlib
 
 from . import chdmap
+from ..plat import cache_base
 
 MARKERS = (b"ATARI", b"BIGP")
 LIMIT = 16 * 1024 * 1024
@@ -27,9 +28,7 @@ _loaded = False
 
 
 def _cache_path() -> str:
-    base = os.environ.get("RETROSUITE_CACHE") or os.path.join(
-        os.environ.get("XDG_CACHE_HOME") or os.path.expanduser("~/.cache"), "retrosuite"
-    )
+    base = cache_base()
     return os.path.join(base, "jaguar.json")
 
 

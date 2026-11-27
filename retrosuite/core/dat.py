@@ -19,6 +19,7 @@ import zipfile
 import zlib
 import xml.etree.ElementTree as ET
 from dataclasses import dataclass, field
+from ..plat import cache_base
 
 # Endungen, die als ROM gelten (dieselbe Liste wie in detect)
 ROM_SUFFIXES = (
@@ -248,9 +249,7 @@ def summarise(results: list[RomResult]) -> dict:
 
 
 def cache_dir() -> str:
-    base = os.environ.get("RETROSUITE_CACHE") or os.path.join(
-        os.environ.get("XDG_CACHE_HOME") or os.path.expanduser("~/.cache"), "retrosuite"
-    )
+    base = cache_base()
     return os.path.join(base, "dat")
 
 

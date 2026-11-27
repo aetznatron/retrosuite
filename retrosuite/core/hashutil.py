@@ -12,6 +12,7 @@ from __future__ import annotations
 import hashlib
 import os
 import zlib
+from ..plat import cache_base
 
 ALGORITHMS = ("keine", "SHA-1", "MD5", "CRC32", "SHA-256")
 
@@ -108,9 +109,7 @@ def scheme_name(algorithm: str) -> str:
 
 def report_path(source: str, algorithm: str) -> str:
     """Ablageort des Textdokuments im Cache."""
-    base = os.environ.get("RETROSUITE_CACHE") or os.path.join(
-        os.environ.get("XDG_CACHE_HOME") or os.path.expanduser("~/.cache"), "retrosuite"
-    )
+    base = cache_base()
     stem = os.path.splitext(os.path.basename(source.rstrip("/")))[0] or "datei"
     safe = "".join(ch if ch.isalnum() or ch in " .-_()[]" else "_" for ch in stem).strip() or "datei"
     return os.path.join(base, "pruefsummen", f"{safe} - {scheme_name(algorithm)}.txt")

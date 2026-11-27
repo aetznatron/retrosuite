@@ -14,6 +14,7 @@ import zipfile
 from dataclasses import dataclass
 
 from ..i18n import tr
+from ..plat import cache_base
 
 HEADER_OFFSET = 0x10000
 OPTIMIZED_TAG_OFFSET = 31337
@@ -111,9 +112,7 @@ def _chdman_range(path: str, offset: int, length: int) -> bytes:
     if not logical or offset >= logical:
         return b""
     length = min(length, logical - offset)
-    base = os.environ.get("RETROSUITE_CACHE") or os.path.join(
-        os.environ.get("XDG_CACHE_HOME") or os.path.expanduser("~/.cache"), "retrosuite"
-    )
+    base = cache_base()
     os.makedirs(base, exist_ok=True)
     with tempfile.NamedTemporaryFile(dir=base, suffix=".iso", delete=False) as handle:
         tmp = handle.name
@@ -268,9 +267,7 @@ def _iso_disc_info(path: str, chd: bool = False, dvd: bool = False, reader=None)
 
 
 def _disc_cache_path() -> str:
-    base = os.environ.get("RETROSUITE_CACHE") or os.path.join(
-        os.environ.get("XDG_CACHE_HOME") or os.path.expanduser("~/.cache"), "retrosuite"
-    )
+    base = cache_base()
     return os.path.join(base, "probe.json")
 
 

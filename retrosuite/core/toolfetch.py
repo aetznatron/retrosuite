@@ -2,7 +2,7 @@
 
 Unter Linux erledigt das ``install.sh``; Windows hat keine Shell dafür, also macht die App es
 selbst: herunterladen (urllib), entpacken (``zipfile``, für 7z das mitgelieferte ``tar.exe``, das
-libarchive-7z lesen kann) und nach ``%LOCALAPPDATA%\\Retro Suite\\bin`` legen.
+libarchive-7z lesen kann) und in ``data/bin`` neben der EXE legen.
 
 Aufruf aus der App: ``RetroSuite.exe --install-tools <id> …`` (eigener Prozess, Ausgabe im Log).
 """
@@ -243,7 +243,7 @@ def install(tool_id: str, log=print) -> tuple[bool, str]:
 
     bin_ordner = os.path.join(data_dir(), "bin")
     os.makedirs(bin_ordner, exist_ok=True)
-    tmp = tempfile.mkdtemp(prefix="retrosuite-")
+    tmp = tempfile.mkdtemp(prefix="retrosuite-", dir=_tmp_dir())
     try:
         if quelle.asset.startswith("http"):
             url = quelle.asset

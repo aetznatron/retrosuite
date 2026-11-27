@@ -16,6 +16,7 @@ import tempfile
 import re
 
 from ..i18n import tr, trf
+from ..plat import cache_base
 from . import chdread
 from .pipeline import is_fuse_path
 from .tools import child_env
@@ -714,9 +715,7 @@ def iso_to_mode1cue(plan, binary: str | None, progress, log) -> tuple[bool, str]
 
 
 def _cache_dir() -> str:
-    base = os.environ.get("RETROSUITE_CACHE") or os.path.join(
-        os.environ.get("XDG_CACHE_HOME") or os.path.expanduser("~/.cache"), "retrosuite"
-    )
+    base = cache_base()
     folder = os.path.join(base, "chain")
     try:
         os.makedirs(folder, exist_ok=True)

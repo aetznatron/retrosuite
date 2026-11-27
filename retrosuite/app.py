@@ -10,7 +10,7 @@ from PySide6.QtWidgets import QApplication
 from . import APP_NAME, __version__
 from .core import tools
 from .i18n import tr
-from .plat import data_dir
+from .plat import data_dir, prepare_portable
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -27,6 +27,16 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("paths", nargs="*", help=tr("Dateien oder Ordner, die direkt geladen werden"))
     args = parser.parse_args(argv[1:])
 
+    # Unter Windows portabel: alles im Programmordner, TEMP dorthin umgebogen
+    hinweis = prepare_portable(log=print)
+    if hinweis:
+        print(hinweis, file=sys.stderr)
+        if not (args.version or args.list_tools or args.install_tools is not None):
+            from PySide6.QtWidgets import QMessageBox
+
+            fenster = QApplication(argv)
+            QMessageBox.critical(None, APP_NAME, hinweis)
+            return 1
     # Datenordner anlegen: dort liegen Werkzeuge und die Beigaben der AppImage-Fassung
     os.makedirs(data_dir(), exist_ok=True)
     registry = tools.ToolRegistry()

@@ -22,6 +22,7 @@ import subprocess
 from dataclasses import dataclass, field
 
 from . import detect
+from ..plat import cache_base
 
 SECTOR = 2048
 MAX_ENTRIES = 60000  # Schutz gegen pathologische Images (Xbox-Sammlungen)
@@ -531,9 +532,7 @@ def write_text(listing: Listing, source: str, target: str) -> str:
 
 def text_path(source: str) -> str:
     """Ablageort für das Textdokument im Cache (wird bei jedem Aufruf neu geschrieben)."""
-    base = os.environ.get("RETROSUITE_CACHE") or os.path.join(
-        os.environ.get("XDG_CACHE_HOME") or os.path.expanduser("~/.cache"), "retrosuite"
-    )
+    base = cache_base()
     stem = os.path.splitext(os.path.basename(source.rstrip("/")))[0] or "inhalt"
     safe = "".join(ch if ch.isalnum() or ch in " .-_()[]" else "_" for ch in stem).strip() or "inhalt"
     return os.path.join(base, "inhalt", f"{safe} - Inhalt.txt")

@@ -57,6 +57,7 @@ from ..core import (
 )
 from .cue_dialog import CueDialog
 from ..i18n import LABELS, LANGUAGES, language, set_language, tr, translate_tree
+from ..plat import cache_base
 from .widgets import TargetCard
 
 STYLESHEET = """
@@ -274,7 +275,8 @@ class MainWindow(QMainWindow):
     def __init__(self, registry: tools.ToolRegistry):
         super().__init__()
         self.registry = registry
-        self.settings = QSettings("aetznatron", "DiscStudio")
+        # Einstellungen liegen als INI im Datenordner (portabel), nicht in der Registry
+        self.settings = QSettings(os.path.join(config_dir(), "ui.ini"), QSettings.IniFormat)
         self.config = self._load_config()
         # Sprache: Umgebungsvariable (Tests) schlägt die Einstellung
         set_language(os.environ.get("RETROSUITE_LANGUAGE") or self.config.get("language") or None)
@@ -1585,9 +1587,7 @@ class MainWindow(QMainWindow):
         lines.insert(1, summary)
         path = ""
         try:
-            base = os.environ.get("RETROSUITE_CACHE") or os.path.join(
-                os.environ.get("XDG_CACHE_HOME") or os.path.expanduser("~/.cache"), "retrosuite"
-            )
+            base = cache_base()
             folder = os.path.join(base, "trockenlauf")
             if not os.path.isdir(folder):
                 os.makedirs(folder, exist_ok=True)
