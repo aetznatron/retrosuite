@@ -1,0 +1,46 @@
+"""Entry point: `retrosuite` / `python -m retrosuite`."""
+from __future__ import annotations
+
+import argparse
+import sys
+
+from PySide6.QtWidgets import QApplication
+
+from . import APP_NAME, __version__
+from .core import tools
+
+
+def main(argv: list[str] | None = None) -> int:
+    argv = list(sys.argv if argv is None else argv)
+    parser = argparse.ArgumentParser(prog="retrosuite", description=f"{APP_NAME} — Images erkennen und umwandeln")
+    parser.add_argument("--version", action="store_true", help="Version ausgeben")
+    parser.add_argument("--list-tools", action="store_true", help="Werkzeugstatus ausgeben und beenden")
+    parser.add_argument("paths", nargs="*", help="Dateien oder Ordner, die direkt geladen werden")
+    args = parser.parse_args(argv[1:])
+
+    registry = tools.ToolRegistry()
+
+    if args.version:
+        print(f"{APP_NAME} {__version__}")
+        return 0
+    if args.list_tools:
+        for tool in registry.tools.values():
+            print(f"{tool.spec.label:22} {tool.status_text:24} {tool.path or tool.spec.install_hint}")
+        return 0
+
+    app = QApplication(argv)
+    app.setApplicationName(APP_NAME)
+    app.setApplicationVersion(__version__)
+    app.setOrganizationName("aetznatron")
+
+    from .ui.main_window import MainWindow
+
+    window = MainWindow(registry)
+    if args.paths:
+        window.add_paths(args.paths)
+    window.show()
+    return app.exec()
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
