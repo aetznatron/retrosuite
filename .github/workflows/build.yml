@@ -87,6 +87,27 @@ jobs:
           $version = (Select-String -Path retrosuite\__init__.py -Pattern '__version__ = "([^"]+)"').Matches[0].Groups[1].Value
           Compress-Archive -Path dist/RetroSuite -DestinationPath "RetroSuite-$version-windows-x64.zip"
 
+      - name: Build cdirip (GPL-2.0, from source)
+        shell: bash
+        run: |
+          set -e
+          git clone --depth 1 https://github.com/jozip/cdirip "$RUNNER_TEMP/cdirip"
+          cd "$RUNNER_TEMP/cdirip"
+          /c/msys64/mingw64/bin/gcc.exe -O2 -w -o cdirip.exe *.c
+          mkdir -p "$GITHUB_WORKSPACE/out"
+          cp cdirip.exe "$GITHUB_WORKSPACE/out/"
+          cp COPYING "$GITHUB_WORKSPACE/out/COPYING.txt"
+
+      - name: Zip cdirip
+        shell: pwsh
+        run: |
+          Compress-Archive -Path out/cdirip.exe,out/COPYING.txt -DestinationPath cdirip-windows-x64.zip
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: cdirip
+          path: cdirip-windows-x64.zip
+
       - uses: actions/upload-artifact@v4
         with:
           name: windows

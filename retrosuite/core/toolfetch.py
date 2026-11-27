@@ -33,6 +33,7 @@ class Asset:
     folder: bool = False             # ganzes Archiv nach bin/ (Beigaben wie Resources/)
     args: tuple[str, ...] = ()       # Zusatzargumente für .exe-Installer
     tree: str = ""                   # Zielordner unter data_dir() für Bündel mit DLLs
+    nested: bool = False             # Zip enthält noch ein tar.gz
     tag_filter: str = ""             # Regex für Tag-Ermittlung (sonst "latest")
 
 
@@ -77,6 +78,39 @@ WINDOWS_ASSETS: dict[str, Asset] = {
         binary="DolphinTool.exe",
         tree="dolphin",
         tag_filter=r"^[0-9]{4}[a-z]?$",
+    ),
+    "xorriso": Asset(
+        repo="dEajL3kA/xorriso-win32",
+        asset="xorriso-win32.{tag}.zip",       # nativer Windows-Build, statisch
+        kind="zip",
+        binary="xorriso.exe",
+    ),
+    "makeps3iso": Asset(
+        repo="bucanero/ps3iso-utils",
+        asset="ps3iso-{tag}-Win64.zip",        # enthält build.tar.gz mit allen vier EXEn
+        kind="zip",
+        binary="makeps3iso.exe",
+        nested=True,
+    ),
+    "extractps3iso": Asset(
+        repo="bucanero/ps3iso-utils",
+        asset="ps3iso-{tag}-Win64.zip",
+        kind="zip",
+        binary="extractps3iso.exe",
+        nested=True,
+    ),
+    "splitps3iso": Asset(
+        repo="bucanero/ps3iso-utils",
+        asset="ps3iso-{tag}-Win64.zip",
+        kind="zip",
+        binary="splitps3iso.exe",
+        nested=True,
+    ),
+    "cdirip": Asset(
+        repo=None,
+        asset="https://github.com/aetznatron/retrosuite/releases/latest/download/cdirip-windows-x64.zip",
+        kind="zip",
+        binary="cdirip.exe",
     ),
     "7z": Asset(
         repo="ip7z/7zip",
@@ -135,6 +169,13 @@ def _unpack(archiv: str, ziel: str, kind: str, log) -> None:
     if kind == "zip":
         with zipfile.ZipFile(archiv) as paket:
             paket.extractall(ziel)
+        # ps3iso-utils liefert ein tar.gz in einem zip
+        for name in os.listdir(ziel):
+            if name.lower().endswith((".tar.gz", ".tgz")):
+                inner = os.path.join(ziel, name)
+                tar = shutil.which("tar") or r"C:\Windows\System32\tar.exe"
+                subprocess.run([tar, "-xzf", inner, "-C", ziel], capture_output=True)
+                os.remove(inner)
         return
     if kind == "7z":
         # Windows bringt bsdtar mit (libarchive), das kann 7z lesen
