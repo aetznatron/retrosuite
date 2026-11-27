@@ -46,7 +46,12 @@ Nothing is bundled. Every conversion names the program it needs; the registry re
 | `psxpackager` | PS1 → PBP/EBOOT and back | GitHub · RupertAvery/PSXPackager |
 | `7z` | archives | GitHub · ip7z/7zip |
 
-Tools land in `~/.local/share/retrosuite/bin`. Only `cdirip` is compiled locally (needs `gcc`).
+Tools land in `~/.local/share/retrosuite/bin` (Windows: `%LOCALAPPDATA%\Retro Suite\bin`).
+Only `cdirip` is compiled locally (needs `gcc`).
+
+**Windows** has no shell for `install.sh`, so the app fetches tools itself: `extract-xiso`, `chdman`
+(MAME build), `maxcso`, `psxpackager`, `wit`, `dolphin-tool` and `7z`. `xorriso`/`genisoimage`,
+`ps3iso-utils` and `cdirip` have no Windows build — those cards stay disabled there.
 
 ## Nothing is trusted
 
