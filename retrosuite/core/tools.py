@@ -33,6 +33,8 @@ class ToolSpec:
     source_label: str = ""
     # True = der Installer baut aus Quellen (Knopf heißt dann "Bauen")
     builds: bool = False
+    # False = nicht aufrufen, um die Version zu ermitteln (GUI-Programme öffnen dabei Fenster)
+    probe_windows: bool = True
 
 
 SPECS: tuple[ToolSpec, ...] = (
@@ -70,6 +72,8 @@ SPECS: tuple[ToolSpec, ...] = (
         binaries=("cdirip",),
         version_args=("--version",),
         version_regex=r"CDIrip\s*([0-9][0-9.]*)",
+        # cdirip öffnet unter Windows ohne Dateiargument einen Auswahldialog — dort nicht prüfen
+        probe_windows=False,
         install_hint="install.sh --tools (aus dem Quelltext gebaut)",
         homepage="https://github.com/jozip/cdirip",
     ),
@@ -173,6 +177,7 @@ SPECS: tuple[ToolSpec, ...] = (
     ),
     ToolSpec(
         id="psxpackager",
+        probe_windows=False,   # öffnet unter Windows sein eigenes Fenster
         source_label="GitHub · RupertAvery/PSXPackager",
         install_id="psxpackager",
         label="PSXPackager",
@@ -280,6 +285,8 @@ class Tool:
 
     def probe(self) -> None:
         if not self.path:
+            return
+        if os.name == "nt" and not self.spec.probe_windows:
             return
         if not self.spec.version_args:
             return
