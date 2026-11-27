@@ -40,21 +40,11 @@ jobs:
 
       - name: PNG icon for the AppImage
         run: |
-          QT_QPA_PLATFORM=offscreen AppDir/usr/python/bin/python3 - <<'PY'
-          from PySide6.QtCore import QByteArray
-          from PySide6.QtGui import QGuiApplication, QImage, QPainter
-          from PySide6.QtSvg import QSvgRenderer
-
-          app = QGuiApplication([])
-          svg = QByteArray(open("AppDir/retrosuite.svg", "rb").read())
-          image = QImage(256, 256, QImage.Format_ARGB32)
-          image.fill(0)
-          painter = QPainter(image)
-          QSvgRenderer(svg).render(painter)
-          painter.end()
-          image.save("AppDir/.DirIcon", "PNG")
-          image.save("AppDir/retrosuite.png", "PNG")
-          PY
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq librsvg2-bin
+          rsvg-convert -w 256 -h 256 AppDir/retrosuite.svg -o AppDir/.DirIcon
+          rsvg-convert -w 256 -h 256 AppDir/retrosuite.svg -o AppDir/retrosuite.png
+          file AppDir/.DirIcon
 
       - name: Build AppImage
         run: |
