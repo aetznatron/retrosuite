@@ -13,7 +13,19 @@ from .i18n import tr
 from .plat import data_dir, prepare_portable
 
 
+def _utf8_ausgabe() -> None:
+    """Unter Windows sind stdout/stderr cp1252 — Unicode-Zeichen stürzen dort ab."""
+    for strom in (sys.stdout, sys.stderr):
+        if strom is None:
+            continue
+        try:
+            strom.reconfigure(encoding="utf-8", errors="replace")
+        except (AttributeError, ValueError):
+            pass
+
+
 def main(argv: list[str] | None = None) -> int:
+    _utf8_ausgabe()
     argv = list(sys.argv if argv is None else argv)
     parser = argparse.ArgumentParser(prog="retrosuite", description=f"{APP_NAME} — {tr('Discs und ROMs erkennen und umwandeln')}")
     parser.add_argument("--version", action="store_true", help=tr("Version ausgeben"))
