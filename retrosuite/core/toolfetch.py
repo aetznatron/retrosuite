@@ -112,6 +112,29 @@ def _unpack(archiv: str, ziel: str, kind: str, log) -> None:
     raise RuntimeError(f"unbekanntes Format: {kind}")
 
 
+# Beigaben des 7-Zip-Installers, die im Werkzeugordner nur stören
+INSTALLER_RESTE = (
+    "Uninstall.exe",
+    "History.txt",
+    "descript.ion",
+    "7zFM.exe",
+    "7zG.exe",
+    "7z.sfx",
+    "7zCon.sfx",
+    "readme.txt",
+)
+
+
+def _cleanup(bin_ordner: str, log) -> None:
+    for name in INSTALLER_RESTE:
+        pfad = os.path.join(bin_ordner, name)
+        if os.path.isfile(pfad):
+            try:
+                os.remove(pfad)
+            except OSError:
+                log(f"  konnte {name} nicht entfernen")
+
+
 def _find_binary(wurzel: str, name: str) -> str | None:
     for pfad, _ordner, dateien in os.walk(wurzel):
         for datei in dateien:
@@ -149,6 +172,7 @@ def install(tool_id: str, log=print) -> tuple[bool, str]:
             )
             if done.returncode != 0:
                 return False, f"{tool_id}: Installer endete mit {done.returncode}"
+            _cleanup(bin_ordner, log)
         elif quelle.folder:
             _unpack(ziel, bin_ordner, quelle.kind, log)
         else:
