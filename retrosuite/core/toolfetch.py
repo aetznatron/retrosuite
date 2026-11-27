@@ -32,6 +32,8 @@ class Asset:
     binary: str                      # erwartete EXE nach der Installation
     folder: bool = False             # ganzes Archiv nach bin/ (Beigaben wie Resources/)
     args: tuple[str, ...] = ()       # Zusatzargumente für .exe-Installer
+    tree: str = ""                   # Zielordner unter data_dir() für Bündel mit DLLs
+    tag_filter: str = ""             # Regex für Tag-Ermittlung (sonst "latest")
 
 
 # Werkzeuge, die es für Windows gibt. Alles andere bleibt dort deaktiviert.
@@ -55,6 +57,27 @@ WINDOWS_ASSETS: dict[str, Asset] = {
         kind="7z",
         binary="maxcso.exe",
     ),
+    "chdman": Asset(
+        repo="mamedev/mame",
+        asset="mame{tag_numbers}b_x64.exe",   # selbstentpackendes 7z der MAME-Binaries
+        kind="sfx7z",
+        binary="chdman.exe",
+    ),
+    "wit": Asset(
+        repo=None,
+        asset="https://wit.wiimm.de/download/wit-v3.05a-r8638-cygwin64.zip",
+        kind="zip",
+        binary="wit.exe",
+        tree="wit",                            # Cygwin-Bundle in eigenem Ordner
+    ),
+    "dolphin-tool": Asset(
+        repo="dolphin-emu/dolphin",
+        asset="dolphin-{tag}-x64.7z",          # von dl.dolphin-emu.org, nicht von GitHub
+        kind="7z",
+        binary="DolphinTool.exe",
+        tree="dolphin",
+        tag_filter=r"^[0-9]{4}[a-z]?$",
+    ),
     "7z": Asset(
         repo="ip7z/7zip",
         asset="7z{tag_no_dot}-x64.exe",
@@ -73,11 +96,22 @@ def summary() -> list[str]:
     return sorted(WINDOWS_ASSETS)
 
 
-def _latest_tag(repo: str) -> str:
-    url = f"https://api.github.com/repos/{repo}/releases/latest"
+def _api(url: str):
     request = urllib.request.Request(url, headers={"User-Agent": USER_AGENT})
     with urllib.request.urlopen(request, timeout=30) as answer:
-        return str(json.load(answer)["tag_name"])
+        return json.load(answer)
+
+
+def _latest_tag(repo: str, muster: str = "") -> str:
+    """Tag der neuesten Version — per Release, oder per Tag-Liste wenn ein Muster passt."""
+    if muster:
+        import re
+
+        for eintrag in _api(f"https://api.github.com/repos/{repo}/tags?per_page=30"):
+            name = str(eintrag["name"])
+            if re.search(muster, name):
+                return name
+    return str(_api(f"https://api.github.com/repos/{repo}/releases/latest")["tag_name"])
 
 
 def _download(url: str, target: str, log) -> None:
@@ -135,6 +169,18 @@ def _cleanup(bin_ordner: str, log) -> None:
                 log(f"  konnte {name} nicht entfernen")
 
 
+def _flatten(ziel: str) -> None:
+    """Ein einzelnes Unterverzeichnis nach oben ziehen (``wit-…/bin`` → ``wit/bin``)."""
+    eintraege = [name for name in os.listdir(ziel) if not name.startswith(".")]
+    unterordner = [name for name in eintraege if os.path.isdir(os.path.join(ziel, name))]
+    if len(unterordner) != 1 or len(eintraege) != 1:
+        return
+    innen = os.path.join(ziel, unterordner[0])
+    for name in os.listdir(innen):
+        shutil.move(os.path.join(innen, name), os.path.join(ziel, name))
+    os.rmdir(innen)
+
+
 def _find_binary(wurzel: str, name: str) -> str | None:
     for pfad, _ordner, dateien in os.walk(wurzel):
         for datei in dateien:
@@ -155,17 +201,48 @@ def install(tool_id: str, log=print) -> tuple[bool, str]:
     os.makedirs(bin_ordner, exist_ok=True)
     tmp = tempfile.mkdtemp(prefix="retrosuite-")
     try:
-        if quelle.repo:
-            tag = _latest_tag(quelle.repo)
-            name = quelle.asset.format(tag=tag, tag_no_dot=tag.replace(".", "").lstrip("v"))
-            url = f"https://github.com/{quelle.repo}/releases/download/{tag}/{name}"
-        else:
+        if quelle.asset.startswith("http"):
             url = quelle.asset
+        else:
+            tag = _latest_tag(quelle.repo or "", quelle.tag_filter)
+            name = quelle.asset.format(
+                tag=tag,
+                tag_no_dot=tag.replace(".", "").lstrip("v"),
+                tag_numbers="".join(ch for ch in tag if ch.isdigit()),
+            )
+            if quelle.repo == "dolphin-emu/dolphin":
+                url = f"https://dl.dolphin-emu.org/releases/{tag}/{name}"
+            else:
+                url = f"https://github.com/{quelle.repo}/releases/download/{tag}/{name}"
         ziel = os.path.join(tmp, os.path.basename(url))
         log(f"  {tool_id}: {url}")
         _download(url, ziel, log)
 
-        if quelle.kind == "exe-installer":
+        if quelle.tree:
+            ziel_baum = os.path.join(data_dir(), quelle.tree)
+            shutil.rmtree(ziel_baum, ignore_errors=True)
+            _unpack(ziel, ziel_baum, quelle.kind, log)
+            _flatten(ziel_baum)
+            log(f"  entpackt nach {ziel_baum}")
+        elif quelle.kind == "sfx7z":
+            log("  selbstentpackendes 7z wird entpackt …")
+            entpackt = os.path.join(tmp, "x")
+            os.makedirs(entpackt, exist_ok=True)
+            done = subprocess.run([ziel, "-y", f"-o{entpackt}"], capture_output=True, text=True, timeout=600)
+            if not _find_binary(entpackt, quelle.binary):
+                # Rückfall: mit 7-Zip entpacken (wird bei Bedarf vorher geholt)
+                sieben = os.path.join(bin_ordner, "7z.exe")
+                if not os.path.isfile(sieben):
+                    log("  dafür wird 7-Zip gebraucht — wird geholt")
+                    install("7z", log=log)
+                if os.path.isfile(sieben):
+                    subprocess.run([sieben, "x", "-y", f"-o{entpackt}", ziel], capture_output=True, timeout=600)
+            gefunden = _find_binary(entpackt, quelle.binary)
+            if gefunden is None:
+                return False, f"{tool_id}: {quelle.binary} nicht im Archiv ({done.returncode})"
+            shutil.copy2(gefunden, os.path.join(bin_ordner, quelle.binary))
+            return True, f"{tool_id}: {quelle.binary} in {bin_ordner}"
+        elif quelle.kind == "exe-installer":
             log("  Installer läuft still …")
             done = subprocess.run(
                 [ziel, *quelle.args, f"/D={bin_ordner}"], capture_output=True, text=True, timeout=300
@@ -187,9 +264,10 @@ def install(tool_id: str, log=print) -> tuple[bool, str]:
                 if os.path.isfile(neben):
                     shutil.copy2(neben, bin_ordner)
 
-        if not shutil.which(os.path.join(bin_ordner, quelle.binary)):
+        ziel_binary = _find_binary(bin_ordner if not quelle.tree else os.path.join(data_dir(), quelle.tree), quelle.binary)
+        if ziel_binary is None:
             return False, f"{tool_id}: {quelle.binary} liegt nicht in {bin_ordner}"
-        return True, f"{tool_id}: {quelle.binary} in {bin_ordner}"
+        return True, f"{tool_id}: {ziel_binary}"
     except Exception as exc:  # noqa: BLE001 - jede Panne soll als Meldung ankommen
         return False, f"{tool_id}: {type(exc).__name__}: {exc}"
     finally:
