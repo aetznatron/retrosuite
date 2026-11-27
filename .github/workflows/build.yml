@@ -10,6 +10,22 @@ permissions:
   contents: read
 
 jobs:
+  lint:
+    name: Lint (undefinierte Namen)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Werkzeuge holen
+        run: python -m pip install --quiet pyflakes
+      - name: Prüfen
+        run: |
+          python -m pyflakes retrosuite/ tests/ launcher.py > flake.txt || true
+          echo "--- Befund:"; cat flake.txt
+          if grep -q "undefined name" flake.txt; then echo "::error::undefinierter Name"; exit 1; fi
+
   appimage:
     name: AppImage (Linux x86_64)
     runs-on: ubuntu-22.04

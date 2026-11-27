@@ -233,6 +233,13 @@ def _find_binary(wurzel: str, name: str) -> str | None:
     return None
 
 
+def _tmp_dir() -> str:
+    """Arbeitsordner für Downloads und Entpacken — im Datenordner, nicht in %TEMP%."""
+    folder = os.path.join(data_dir(), "tmp")
+    os.makedirs(folder, exist_ok=True)
+    return folder
+
+
 def install(tool_id: str, log=print) -> tuple[bool, str]:
     """Ein Werkzeug nach ``bin`` holen. Gibt (ok, Meldung) zurück."""
     quelle = WINDOWS_ASSETS.get(tool_id)

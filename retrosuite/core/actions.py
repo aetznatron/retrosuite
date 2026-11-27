@@ -222,7 +222,7 @@ def copy_xiso_to_iso(plan, binary: str | None, progress, log) -> tuple[bool, str
         return False, f"Kopie unvollständig: {copied} von {size} Bytes"
     if progress:
         progress(1.0)
-    return True, f"{copied} Bytes kopiert"
+    return True, trf("{zahl} Bytes kopiert", zahl=size)
 
 
 def iso_to_rawcue(plan, binary: str | None, progress, log) -> tuple[bool, str]:
@@ -486,7 +486,7 @@ def copy_staging(plan, binary: str | None, progress, log) -> tuple[bool, str]:
         pass
     if progress:
         progress(1.0)
-    return True, f"{copied} Bytes kopiert"
+    return True, trf("{zahl} Bytes kopiert", zahl=size)
 
 
 def cdi_tracks_to_gdi(plan, binary: str | None, progress, log) -> tuple[bool, str]:
