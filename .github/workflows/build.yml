@@ -87,16 +87,18 @@ jobs:
           $version = (Select-String -Path retrosuite\__init__.py -Pattern '__version__ = "([^"]+)"').Matches[0].Groups[1].Value
           Compress-Archive -Path dist/RetroSuite -DestinationPath "RetroSuite-$version-windows-x64.zip"
 
+      - name: MSVC environment
+        uses: ilammy/msvc-dev-cmd@v1
+
       - name: Build cdirip (GPL-2.0, from source)
-        shell: bash
+        shell: cmd
         run: |
-          set -e
-          git clone --depth 1 https://github.com/jozip/cdirip "$RUNNER_TEMP/cdirip"
-          cd "$RUNNER_TEMP/cdirip"
-          /c/msys64/mingw64/bin/gcc.exe -O2 -w -o cdirip.exe *.c
-          mkdir -p "$GITHUB_WORKSPACE/out"
-          cp cdirip.exe "$GITHUB_WORKSPACE/out/"
-          cp COPYING "$GITHUB_WORKSPACE/out/COPYING.txt"
+          git clone --depth 1 https://github.com/jozip/cdirip "%RUNNER_TEMP%\cdirip"
+          cd /d "%RUNNER_TEMP%\cdirip"
+          cl /nologo /O2 /W0 /Fe:cdirip.exe *.c
+          mkdir "%GITHUB_WORKSPACE%\out"
+          copy cdirip.exe "%GITHUB_WORKSPACE%\out\"
+          copy COPYING "%GITHUB_WORKSPACE%\out\COPYING.txt"
 
       - name: Zip cdirip
         shell: pwsh
