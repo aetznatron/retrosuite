@@ -67,6 +67,47 @@ EN: dict[str, str] = {
     "Cue/M3U bearbeiten": "Edit cue/M3U",
     "Erledigte überspringen": "Skip finished sets",
     "In Warteschlange ({count})": "Add to queue ({count})",
+    # --- Protokollzeilen aus dem Kern ------------------------------------
+    "  {name}: {count} Einträge": "  {name}: {count} entries",
+    "  kopiere {size} MB nach {target}": "  copying {size} MB to {target}",
+    "  kopiere {size} MB in den Cache ({dir})": "  copying {size} MB into the cache ({dir})",
+    "  schreibe {count} Rohsektoren (MODE2/Form1, 2352 Byte) nach {name}":
+        "  writing {count} raw sectors (MODE2/Form1, 2352 bytes) to {name}",
+    "  schreibe {count} MODE1/2352-Sektoren nach {name}":
+        "  writing {count} MODE1/2352 sectors to {name}",
+    "  schreibe {size} MB ans Ziel": "  writing {size} MB to the target",
+    "  umbenannt: {src} → {dst}": "  renamed: {src} → {dst}",
+    "  EBOOT-Titel: {old} → {new}": "  EBOOT title: {old} → {new}",
+    "  {name}: {count} Disc(s)": "  {name}: {count} disc(s)",
+    "  nur ein {ext} im Zielordner — keine Playlist nötig":
+        "  only one {ext} in the target folder — no playlist needed",
+    "  Playlist {name} mit {count} Discs: {discs}": "  playlist {name} with {count} discs: {discs}",
+    "  Spur {number}: {size} Bytes Audio übernommen": "  track {number}: {size} bytes of audio copied",
+    "  setze {cue} in ein ISO um": "  turning {cue} into an ISO",
+    "  entpacke mit chdman nach CUE/BIN (im Cache)": "  extracting to CUE/BIN with chdman (in the cache)",
+    "  chdman extractcd fehlgeschlagen: ": "  chdman extractcd failed: ",
+    "  lese die Hunks direkt": "  reading the hunks directly",
+    "  Daten-Track beginnt bei Frame {frame} ({count} Tracks) — überspringe Audio-Davor":
+        "  data track starts at frame {frame} ({count} tracks) — skipping leading audio",
+    "  Warnung: {size} Bytes sind kein Vielfaches von 4 — die letzten {rest} bleiben roh":
+        "  warning: {size} bytes are not a multiple of 4 — the last {rest} stay raw",
+    "  Hinweis: {rest} Byte passen in keinen 16-KB-Block — Rest bleibt roh":
+        "  note: {rest} bytes do not fit a 16 KB block — the rest stays raw",
+    "  {src} → {dst}: {payload} MB Nutzdaten, SMD-Kopf {head} Byte":
+        "  {src} → {dst}: {payload} MB payload, SMD header {head} bytes",
+    "  {src} → {dst}: Nutzdaten {payload} MB, Kopierkopf {head} → {head_new} Byte":
+        "  {src} → {dst}: payload {payload} MB, copier header {head} → {head_new} bytes",
+    "  packe {name} ({size} MB) als 7z, Stufe {level}": "  packing {name} ({size} MB) as 7z, level {level}",
+    "  packe {name} ({size} MB) als ZIP, {method}": "  packing {name} ({size} MB) as ZIP, {method}",
+    "  {audio} Audio-Sektoren und {form2} Form2-Sektoren übersprungen":
+        "  skipped {audio} audio sectors and {form2} Form2 sectors",
+    "interner Schritt {name} fehlt": "internal step {name} is missing",
+    "✓ fertig in {sec} s": "✓ done in {sec} s",
+    "  Platz für Zwischendateien: {need}, frei {free}": "  space for temporary files: {need}, free {free}",
+    "Platz für Zwischendateien: {need}, frei {free}": "space for temporary files: {need}, free {free}",
+    "zu wenig Platz: {free} frei, {need} nötig": "not enough space: {free} free, {need} needed",
+    "ohne Kompression": "no compression",
+    "abgebrochen": "cancelled",
     # --- Zustände der Aufträge -------------------------------------------
     "wartet": "waiting",
     "läuft": "running",
@@ -289,6 +330,36 @@ EN: dict[str, str] = {
     ".smd (Super Magic Drive, verschachtelt)": ".smd (Super Magic Drive, interleaved)",
 }
 
+# Wortgruppen für Meldungen, die der Kern mit Werten zusammenbaut (Prüfergebnisse).
+# Sie werden erst angewandt, wenn kein ganzer Satz im Katalog steht.
+PHRASES: tuple[tuple[str, str], ...] = (
+    ("identisch mit dem Image", "identical to the image"),
+    ("Dateibaum identisch", "file tree identical"),
+    ("Disc-Inhalt identisch (wit diff)", "disc content identical (wit diff)"),
+    ("Disc-Inhalt identisch", "disc content identical"),
+    ("Größen stimmen mit dem Ordner", "sizes match the folder"),
+    ("Größen stimmen mit dem Image", "sizes match the image"),
+    ("ISO9660-Kopf gefunden", "ISO9660 header found"),
+    ("Signatur ok", "signature ok"),
+    ("Zwischen-ISO", "intermediate ISO"),
+    ("Quelldatei fehlt", "source file missing"),
+    ("Quellordner fehlt", "source folder missing"),
+    ("Zielordner fehlt", "target folder missing"),
+    ("neues Image fehlt", "new image missing"),
+    ("Werkzeug fehlt oder Abbruch", "tool missing or aborted"),
+    ("kein Vielfaches von", "not a multiple of"),
+    ("ohne Cuesheet", "without cuesheet"),
+    ("der Quelle", "of the source"),
+    (" Dateien", " files"),
+    (" Spuren", " tracks"),
+    (" Spur", " track"),
+    (" Bytes", " bytes"),
+    ("Cuesheet(s)", "cuesheet(s)"),
+    ("BIN fehlt", "BIN missing"),
+    ("fehlt:", "missing:"),
+    ("stimmt", "matches"),
+)
+
 PREFIXES: tuple[tuple[str, str], ...] = (
     ("Konvertiere zu ", "Convert to "),
     ("Disc-Kennung ", "Disc ID "),
@@ -317,7 +388,16 @@ def tr(text: str) -> str:
     for deutsch, englisch in PREFIXES:
         if text.startswith(deutsch):
             return englisch + text[len(deutsch) :]
-    return text
+    ergebnis = text
+    for deutsch, englisch in PHRASES:
+        if deutsch in ergebnis:
+            ergebnis = ergebnis.replace(deutsch, englisch)
+    return ergebnis
+
+
+def trf(template: str, **werte) -> str:
+    """Vorlage übersetzen und füllen: ``trf("  kopiere {size} MB", size="1,2")``."""
+    return tr(template).format(**werte)
 
 
 def translate_tree(root) -> None:

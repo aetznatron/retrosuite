@@ -11,6 +11,7 @@ import subprocess
 import threading
 import time
 
+from ..i18n import tr, trf
 from . import pipeline, verify
 from . import journal
 from .model import (
@@ -161,16 +162,16 @@ class Runner:
                     run_index += 1
                     if not ok:
                         success = False
-                        job.detail = text
+                        job.detail = tr(text)
                         break
                     self._emit_progress(job, index, run_index / total_run * 0.98)
                 else:
                     ok, text = self._verify(step.verify, job.plan, step.verify_tool)
                     verify_text = text
-                    self.events.put(("line", job, ("✓ " if ok else "✗ ") + text))
+                    self.events.put(("line", job, ("✓ " if ok else "✗ ") + tr(text)))
                     if not ok:
                         success = False
-                        job.detail = text
+                        job.detail = tr(text)
                         break
 
             job.duration = time.time() - (job.started or time.time())
@@ -184,18 +185,19 @@ class Runner:
                 continue
             if success:
                 job.status = STATUS_DONE
-                job.detail = verify_text or job.plan.detail_hint
+                job.detail = tr(verify_text or job.plan.detail_hint)
                 self._emit_progress(job, index, 1.0)
                 self.events.put(("job", job, "done"))
                 self.events.put(
-                    ("line", job, f"✓ fertig in {job.duration:.1f} s" + (f" — {verify_text}" if verify_text else ""))
+                    ("line", job, tr("✓ fertig in {sec} s").format(sec=f"{job.duration:.1f}")
+                     + (f" — {tr(verify_text)}" if verify_text else ""))
                 )
                 self._write_journal(job)
             else:
                 job.status = STATUS_ERROR
-                job.detail = job.detail or "abgebrochen"
+                job.detail = job.detail or tr("abgebrochen")
                 self.events.put(("job", job, "error"))
-                self.events.put(("line", job, f"✗ {job.detail}"))
+                self.events.put(("line", job, f"✗ {tr(job.detail)}"))
                 self._write_journal(job)
                 self._advance_overall(index)
         self.events.put(("finished", None, None))
@@ -293,7 +295,7 @@ class Runner:
 
         func = getattr(actions, step.func, None)
         if func is None:
-            return False, f"interner Schritt {step.func} fehlt"
+            return False, trf("interner Schritt {name} fehlt", name=step.func)
         try:
             return func(job.plan, binary, progress, log)
         except Exception as exc:  # noqa: BLE001 - surface anything to the UI

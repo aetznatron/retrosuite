@@ -15,6 +15,7 @@ import tempfile
 
 import re
 
+from ..i18n import tr, trf
 from . import chdread
 from .pipeline import is_fuse_path
 from .tools import child_env
@@ -47,7 +48,7 @@ def write_m3u_list(plan, binary: str | None, progress, log) -> tuple[bool, str]:
                 handle.write(entry + "\n")
     except OSError as exc:
         return False, f"Playlist nicht schreibbar: {exc}"
-    log(f"  {os.path.basename(plan.output)}: {len(entries)} Einträge")
+    log(trf("  {name}: {count} Einträge", name=os.path.basename(plan.output), count=len(entries)))
     for entry in entries:
         log(f"    {entry}")
     return True, f"{len(entries)} Einträge"
@@ -211,7 +212,7 @@ def copy_xiso_to_iso(plan, binary: str | None, progress, log) -> tuple[bool, str
     if not os.path.isfile(source):
         return False, "Quelldatei fehlt"
     size = os.path.getsize(source)
-    log(f"  kopiere {size / 2**20:.1f} MB nach {target}")
+    log(trf("  kopiere {size} MB nach {target}", size=f"{size / 2**20:.1f}", target=target))
     try:
         copied = copy_blocks(source, target, progress=progress, total=size)
     except OSError as exc:
@@ -246,7 +247,7 @@ def iso_to_rawcue(plan, binary: str | None, progress, log) -> tuple[bool, str]:
     total = size // sector.USER
     bin_path = os.path.join(staging, "image.bin")
     cue_path = os.path.join(staging, "image.cue")
-    log(f"  schreibe {total} Rohsektoren (MODE2/Form1, 2352 Byte) nach {os.path.basename(bin_path)}")
+    log(trf("  schreibe {count} Rohsektoren (MODE2/Form1, 2352 Byte) nach {name}", count=total, name=os.path.basename(bin_path)))
     buffer = bytearray()
     written = 0
     try:
@@ -294,7 +295,7 @@ def normalize_eboot(plan, binary: str | None, progress, log) -> tuple[bool, str]
     try:
         if os.path.abspath(source) != os.path.abspath(target):
             os.replace(source, target)
-            log(f"  umbenannt: {os.path.basename(source)} → {os.path.basename(target)}")
+            log(trf("  umbenannt: {src} → {dst}", src=os.path.basename(source), dst=os.path.basename(target)))
     except OSError as exc:
         return False, f"Umbenennen fehlgeschlagen: {exc}"
     return True, os.path.basename(target)
@@ -315,7 +316,7 @@ def set_pbp_title(plan, binary: str | None, progress, log) -> tuple[bool, str]:
     except (OSError, ValueError) as exc:
         return False, f"Titel nicht setzbar: {exc}"
     plan.pbp_title = wanted
-    log(f"  EBOOT-Titel: {old!r} → {wanted!r}")
+    log(trf("  EBOOT-Titel: {old} → {new}", old=repr(old), new=repr(wanted)))
     return True, f"Titel {wanted!r}"
 
 
@@ -338,7 +339,7 @@ def write_chain_m3u(plan, binary: str | None, progress, log) -> tuple[bool, str]
             handle.write("\n".join(entries) + "\n")
     except OSError as exc:
         return False, f"Playlist nicht schreibbar: {exc}"
-    log(f"  {os.path.basename(path)}: {len(entries)} Disc(s)")
+    log(trf("  {name}: {count} Disc(s)", name=os.path.basename(path), count=len(entries)))
     return True, f"{len(entries)} Disc(s)"
 
 
@@ -362,7 +363,7 @@ def write_playlist(plan, binary: str | None, progress, log) -> tuple[bool, str]:
         return False, f"Zielordner nicht lesbar: {exc}"
     entries_list = sorted(entries.items(), key=lambda item: (item[1], item[0]))
     if len(entries_list) < 2:
-        log(f"  nur ein {extension.lstrip('.').upper()} im Zielordner — keine Playlist nötig")
+        log(trf("  nur ein {ext} im Zielordner — keine Playlist nötig", ext=extension.lstrip(".").upper()))
         return True, ""
     playlist = os.path.join(folder, f"{stem}.m3u")
     try:
@@ -372,8 +373,12 @@ def write_playlist(plan, binary: str | None, progress, log) -> tuple[bool, str]:
     except OSError as exc:
         return False, f"Playlist nicht schreibbar: {exc}"
     log(
-        f"  Playlist {os.path.basename(playlist)} mit {len(entries_list)} Discs: "
-        + ", ".join(name for name, _disc in entries_list)
+        trf(
+            "  Playlist {name} mit {count} Discs: {discs}",
+            name=os.path.basename(playlist),
+            count=len(entries_list),
+            discs=", ".join(name for name, _disc in entries_list),
+        )
     )
     return True, f"Playlist mit {len(entries_list)} Discs"
 
@@ -453,7 +458,7 @@ def stage_source(plan, binary: str | None, progress, log) -> tuple[bool, str]:
     if not source or not os.path.isfile(source) or not target:
         return False, "Zwischenspeicherort fehlt"
     size = os.path.getsize(source)
-    log(f"  kopiere {size / 2**20:.1f} MB in den Cache ({os.path.dirname(target)})")
+    log(trf("  kopiere {size} MB in den Cache ({dir})", size=f"{size / 2**20:.1f}", dir=os.path.dirname(target)))
     try:
         copied = copy_blocks(source, target, progress=progress, total=size)
     except OSError as exc:
@@ -555,7 +560,7 @@ def cdi_tracks_to_gdi(plan, binary: str | None, progress, log) -> tuple[bool, st
                         break
                     dst.write(block)
             lines.append(f"{number} {lba} 0 2352 {os.path.basename(target)} 0")
-            log(f"  Spur {number}: {size} Bytes Audio übernommen")
+            log(trf("  Spur {number}: {size} Bytes Audio übernommen", number=number, size=size))
     with open(plan.output, "w", encoding="utf-8") as handle:
         handle.write("\n".join(lines) + "\n")
     return True, f"GDI mit {len(tracks)} Spuren geschrieben"
@@ -652,7 +657,7 @@ def cue_to_iso(plan, binary: str | None, progress, log) -> tuple[bool, str]:
             total = (int(info.get("logical") or 0) + 2447) // 2448
     except (OSError, ValueError):
         total = 0
-    log(f"  setze {os.path.basename(cue)} in ein ISO um")
+    log(trf("  setze {cue} in ein ISO um", cue=os.path.basename(cue)))
     try:
         written = _cue_to_iso(cue, plan.output, progress, log, total)
     except (OSError, ValueError) as exc:
@@ -678,7 +683,7 @@ def iso_to_mode1cue(plan, binary: str | None, progress, log) -> tuple[bool, str]
         return False, f"ISO-Größe {size} ist kein Vielfaches von {sector.USER}"
     total = size // sector.USER
     bin_path = os.path.splitext(plan.output)[0] + ".bin"
-    log(f"  schreibe {total} MODE1/2352-Sektoren nach {os.path.basename(bin_path)}")
+    log(trf("  schreibe {count} MODE1/2352-Sektoren nach {name}", count=total, name=os.path.basename(bin_path)))
     buffer = bytearray()
     written = 0
     try:
@@ -731,7 +736,7 @@ def _deliver(local: str, target: str, progress, log) -> int:
         except OSError:
             pass
     size = os.path.getsize(local)
-    log(f"  schreibe {size / 2**20:.1f} MB ans Ziel")
+    log(trf("  schreibe {size} MB ans Ziel", size=f"{size / 2**20:.1f}"))
     copied = 0
     with open(local, "rb") as src, open(target, "wb") as dst:
         while True:
@@ -781,7 +786,7 @@ def chd_to_iso(plan, binary: str | None, progress, log) -> tuple[bool, str]:
                 outer(min(0.84, 0.25 + fraction * 0.59))
 
         if binary:
-            log("  entpacke mit chdman nach CUE/BIN (im Cache)")
+            log(tr("  entpacke mit chdman nach CUE/BIN (im Cache)"))
             result = subprocess.run(
                 [binary, "extractcd", "-i", origin, "-o", cue, "-f"],
                 capture_output=True,
@@ -790,10 +795,10 @@ def chd_to_iso(plan, binary: str | None, progress, log) -> tuple[bool, str]:
                 env=child_env(),
             )
             if result.returncode != 0:
-                log("  chdman extractcd fehlgeschlagen: " + (result.stdout or result.stderr or "")[-200:])
+                log(tr("  chdman extractcd fehlgeschlagen: ") + (result.stdout or result.stderr or "")[-200:])
                 binary = None
         if not binary:
-            log("  lese die Hunks direkt")
+            log(tr("  lese die Hunks direkt"))
             written = chdread.write_iso(origin, local, progress=inner, log=log)
             _deliver(local, target, progress, log)
             if progress:
@@ -805,7 +810,7 @@ def chd_to_iso(plan, binary: str | None, progress, log) -> tuple[bool, str]:
         except (OSError, ValueError):
             skip, track_type, track_count = 0, "", 0
         if skip > 0:
-            log(f"  Daten-Track beginnt bei Frame {skip} ({track_count} Tracks) — überspringe Audio-Davor")
+            log(trf("  Daten-Track beginnt bei Frame {frame} ({count} Tracks) — überspringe Audio-Davor", frame=skip, count=track_count))
         try:
             written = _cue_to_iso(cue, local, inner, log, total, skip)
         except (OSError, ValueError) as exc:
@@ -864,7 +869,7 @@ def byte_order_convert(plan, binary: str | None, progress, log) -> tuple[bool, s
     perm = rom_permutation(src_order, dst_order)
     size = os.path.getsize(source)
     if size % 4:
-        log(f"  Warnung: {size} Bytes sind kein Vielfaches von 4 — die letzten {size % 4} bleiben roh")
+        log(trf("  Warnung: {size} Bytes sind kein Vielfaches von 4 — die letzten {rest} bleiben roh", size=size, rest=size % 4))
     os.makedirs(os.path.dirname(os.path.abspath(target)) or ".", exist_ok=True)
     log(f"  {src_order} → {dst_order}, {size / 2**20:.1f} MB")
     done = 0
@@ -953,8 +958,13 @@ def genesis_convert(plan, binary: str | None, progress, log) -> tuple[bool, str]
     src_head = genesis_smd_header_size(source) if src_suffix == ".smd" else 0
     payload = os.path.getsize(source) - src_head
     if dst_suffix == ".smd" and payload % SMD_BLOCK:
-        log(f"  Hinweis: {payload % SMD_BLOCK} Byte passen in keinen 16-KB-Block — Rest bleibt roh")
-    log(f"  {src_suffix} → {dst_suffix}: {payload / 2**20:.2f} MB Nutzdaten, SMD-Kopf {src_head} Byte")
+        log(trf("  Hinweis: {rest} Byte passen in keinen 16-KB-Block — Rest bleibt roh", rest=payload % SMD_BLOCK))
+    log(
+        trf(
+            "  {src} → {dst}: {payload} MB Nutzdaten, SMD-Kopf {head} Byte",
+            src=src_suffix, dst=dst_suffix, payload=f"{payload / 2**20:.2f}", head=src_head,
+        )
+    )
 
     def umstellen(block: bytes) -> bytes:
         if src_suffix == ".smd" and len(block) % 2 == 0:
@@ -1002,8 +1012,10 @@ def snes_convert(plan, binary: str | None, progress, log) -> tuple[bool, str]:
     dst_head = 512 if dst_suffix == ".smc" else 0
     payload = size - src_head
     log(
-        f"  {src_suffix} → {dst_suffix}: Nutzdaten {payload / 2**20:.2f} MB, "
-        f"Kopierkopf {src_head} → {dst_head} Byte"
+        trf(
+            "  {src} → {dst}: Nutzdaten {payload} MB, Kopierkopf {head} → {head_new} Byte",
+            src=src_suffix, dst=dst_suffix, payload=f"{payload / 2**20:.2f}", head=src_head, head_new=dst_head,
+        )
     )
     copy_blocks(
         source,
@@ -1041,7 +1053,7 @@ def rom_pack(plan, binary: str | None, progress, log) -> tuple[bool, str]:
         if not seven:
             return False, "7-Zip fehlt (install.sh --tools 7z)"
         level = "0" if schnell else "9"
-        log(f"  packe {name} ({size / 2**20:.1f} MB) als 7z, Stufe {level}")
+        log(trf("  packe {name} ({size} MB) als 7z, Stufe {level}", name=name, size=f"{size / 2**20:.1f}", level=level))
         if os.path.exists(target):
             os.unlink(target)
         argv = [seven, "a", f"-mx={level}", "-bb0", "-bsp1", target, name]
@@ -1065,8 +1077,14 @@ def rom_pack(plan, binary: str | None, progress, log) -> tuple[bool, str]:
         return True, f"7z mit {size} Bytes Inhalt ({os.path.getsize(target)} Bytes Datei)"
 
     method = zipfile.ZIP_STORED if schnell else zipfile.ZIP_DEFLATED
-    log(f"  packe {name} ({size / 2**20:.1f} MB) als ZIP, "
-        f"{'ohne Kompression' if schnell else 'Deflate'}")
+    log(
+        trf(
+            "  packe {name} ({size} MB) als ZIP, {method}",
+            name=name,
+            size=f"{size / 2**20:.1f}",
+            method=tr("ohne Kompression") if schnell else "Deflate",
+        )
+    )
     written = 0
     with zipfile.ZipFile(target, "w", method, compresslevel=9 if method == zipfile.ZIP_DEFLATED else None) as archive:
         with open(source, "rb") as handle:

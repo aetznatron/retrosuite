@@ -21,6 +21,7 @@ import lzma
 import zlib
 
 from . import chdmap
+from ..i18n import trf
 
 MAGIC = b"MComprHD"
 FRAME = 2448  # 2352 Daten + 96 Subcode
@@ -349,7 +350,7 @@ def write_iso(path: str, out_path: str, progress=None, log=None) -> int:
             if buffer:
                 out.write(bytes(buffer))
     if log and (audio or form2):
-        log(f"  {audio} Audio-Sektoren und {form2} Form2-Sektoren übersprungen")
+        log(trf("  {audio} Audio-Sektoren und {form2} Form2-Sektoren übersprungen", audio=audio, form2=form2))
     if written == 0:
         raise ChdReadError("keine Datensektoren gefunden")
     if progress:

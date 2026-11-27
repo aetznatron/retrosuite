@@ -7,6 +7,7 @@ import re
 import shutil
 import struct
 
+from ..i18n import tr, trf
 from . import detect, model, verify
 from .model import Option, Plan, Step, Target, human_size
 
@@ -2247,7 +2248,7 @@ def preflight(plan: Plan, registry, dry: bool = False) -> None:
             free = None
         need = (plan.expected_bytes or 0) + 64 * 1024 * 1024
         if free is not None and free < need:
-            plan.blocked = f"zu wenig Platz: {human_size(free)} frei, {human_size(need)} nötig"
+            plan.blocked = trf("zu wenig Platz: {free} frei, {need} nötig", free=human_size(free), need=human_size(need))
 
     elif target.id == "pbp_from_iso":
         if not os.path.isfile(plan.media_set.primary):
@@ -2302,8 +2303,11 @@ def preflight(plan: Plan, registry, dry: bool = False) -> None:
             plan.blocked = f"zu wenig Platz: {human_size(free)} frei, {human_size(need)} nötig"
             return
         plan.notes.append(
-            f"Platz für Zwischendateien: {human_size(need)}, "
-            f"frei {human_size(free) if free is not None else '?'}"
+            trf(
+                "Platz für Zwischendateien: {need}, frei {free}",
+                need=human_size(need),
+                free=human_size(free) if free is not None else "?",
+            )
         )
 
     elif target.id in ("pbp", "pbp_from_chd"):
