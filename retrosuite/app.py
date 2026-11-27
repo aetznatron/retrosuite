@@ -8,14 +8,15 @@ from PySide6.QtWidgets import QApplication
 
 from . import APP_NAME, __version__
 from .core import tools
+from .i18n import tr
 
 
 def main(argv: list[str] | None = None) -> int:
     argv = list(sys.argv if argv is None else argv)
-    parser = argparse.ArgumentParser(prog="retrosuite", description=f"{APP_NAME} — Images erkennen und umwandeln")
-    parser.add_argument("--version", action="store_true", help="Version ausgeben")
-    parser.add_argument("--list-tools", action="store_true", help="Werkzeugstatus ausgeben und beenden")
-    parser.add_argument("paths", nargs="*", help="Dateien oder Ordner, die direkt geladen werden")
+    parser = argparse.ArgumentParser(prog="retrosuite", description=f"{APP_NAME} — {tr('Discs und ROMs erkennen und umwandeln')}")
+    parser.add_argument("--version", action="store_true", help=tr("Version ausgeben"))
+    parser.add_argument("--list-tools", action="store_true", help=tr("Werkzeugstatus ausgeben und beenden"))
+    parser.add_argument("paths", nargs="*", help=tr("Dateien oder Ordner, die direkt geladen werden"))
     args = parser.parse_args(argv[1:])
 
     registry = tools.ToolRegistry()
