@@ -1,17 +1,32 @@
 #!/bin/sh
 # AppImage entry point: bundled Python, bundled Qt libraries, tool folder on first run.
-HERE="$(dirname "$(readlink -f "$0")")"
+#
+# The AppImage runtime exports APPDIR; when this file is started from an extracted
+# tree (CI check), fall back to its own directory.
+if [ -n "${APPDIR:-}" ] && [ -d "$APPDIR/usr" ]; then
+    HERE="$APPDIR"
+else
+    HERE="$(dirname "$(readlink -f "$0")")"
+fi
+
 PY="$HERE/usr/python"
+SITE="$PY/lib/python3.12/site-packages"
+QTLIB="$SITE/PySide6/Qt/lib"
+
+# Bundled libraries first: libxcb-cursor is not installed on every distribution
+# and Qt 6.5+ will not load the xcb platform plugin without it.
+export LD_LIBRARY_PATH="$HERE/usr/lib:$QTLIB:$PY/lib${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}"
 export PYTHONHOME="$PY"
-export PYTHONPATH="$HERE/usr"
-export LD_LIBRARY_PATH="$PY/lib:$PY/lib/python3.12/site-packages/PySide6/Qt/lib${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}"
-export QT_PLUGIN_PATH="$PY/lib/python3.12/site-packages/PySide6/Qt/plugins"
+export PYTHONPATH="$HERE/usr${PYTHONPATH:+:$PYTHONPATH}"
+export QT_PLUGIN_PATH="$SITE/PySide6/Qt/plugins"
 export QT_QPA_PLATFORM_PLUGIN_PATH="$QT_PLUGIN_PATH/platforms"
+export PYTHONDONTWRITEBYTECODE=1
+
 DATA="${RETROSUITE_DATA:-$HOME/.local/share/retrosuite}"
-mkdir -p "$DATA"
+mkdir -p "$DATA" || exit 1
 # The tool dialog calls this installer — provide it on first start
 if [ ! -f "$DATA/install.sh" ] && [ -f "$HERE/usr/install.sh" ]; then
-    cp "$HERE/usr/install.sh" "$DATA/install.sh"
-    chmod 0755 "$DATA/install.sh"
+    cp "$HERE/usr/install.sh" "$DATA/install.sh" && chmod 0755 "$DATA/install.sh"
 fi
+
 exec "$PY/bin/python3" -m retrosuite "$@"

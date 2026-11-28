@@ -55,6 +55,53 @@ jobs:
           cp packaging/AppRun AppDir/AppRun
           chmod 0755 AppDir/AppRun
 
+      # Qt 6.5+ lädt das xcb-Plugin nur mit libxcb-cursor0. Mint und Ubuntu haben sie
+      # nicht vorinstalliert, deshalb liegen die X-Bibliotheken im Bundle. GL/EGL
+      # bleiben bewusst Systembibliotheken — sie gehören zum Grafiktreiber.
+      - name: Fehlende X-Bibliotheken mitbündeln
+        run: |
+          set -e
+          mkdir -p AppDir/usr/lib AppDir/usr/share/doc tmpdebs
+          cd tmpdebs
+          apt-get download libxcb-cursor0 libxcb-image0 libxcb-render-util0 libxcb-util1
+          for deb in *.deb; do dpkg-deb -x "$deb" x; done
+          find x/usr/lib -name "*.so*" -exec cp -a {} "$GITHUB_WORKSPACE/AppDir/usr/lib/" \;
+          for d in x/usr/share/doc/*; do
+            pkg="$(basename "$d")"
+            [ -f "$d/copyright" ] || continue
+            mkdir -p "$GITHUB_WORKSPACE/AppDir/usr/share/doc/$pkg"
+            cp "$d/copyright" "$GITHUB_WORKSPACE/AppDir/usr/share/doc/$pkg/"
+          done
+          cd ..
+          rm -rf tmpdebs
+          ls -la AppDir/usr/lib | head -20
+
+      # Der Runner ist ein Server-Image ohne X- und GL-Clientbibliotheken. Jeder Desktop
+      # hat sie; hier werden sie nachgezogen, damit die Prüfung gegen eine realistische
+      # Umgebung läuft (und der GUI-Test überhaupt ein X hat).
+      - name: Desktop-Bibliotheken im Runner
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq xvfb libegl1 libgl1 libxkbcommon-x11-0 \
+            libxcb-icccm4 libxcb-keysyms1 libxcb-shape0 libxcb-xkb1
+
+      # Beweis statt Annahme: was die App wirklich lädt, muss sich im Bundle auflösen.
+      # Optionale Qt-Plugins (Postgres/MySQL/WebEngine/PDF/QML) bleiben außen vor — ihre
+      # Abhängigkeiten liefert PySide6-Essentials nicht mit, geladen werden sie nie.
+      - name: Bibliotheken prüfen
+        run: |
+          set -e
+          QT="AppDir/usr/python/lib/python3.12/site-packages/PySide6/Qt"
+          export LD_LIBRARY_PATH="$PWD/AppDir/usr/lib:$PWD/AppDir/usr/python/lib:$PWD/$QT/lib"
+          bad=0
+          for so in AppDir/usr/lib/*.so* AppDir/usr/python/lib/*.so* "$QT"/lib/*.so* "$QT"/plugins/platforms/*.so; do
+            [ -e "$so" ] || continue
+            out="$(ldd "$so" 2>/dev/null | grep "not found" || true)"
+            if [ -n "$out" ]; then echo "FEHLT in $so"; echo "$out"; bad=1; fi
+          done
+          if [ "$bad" = 1 ]; then echo "::error::gebündelte Bibliothek nicht auflösbar"; exit 1; fi
+          echo "Qt-Kern, Plattform-Plugins und mitgelieferte Systembibliotheken lösen sich auf"
+
       - name: PNG icon for the AppImage
         run: |
           sudo apt-get update -qq
@@ -72,7 +119,29 @@ jobs:
           # Version immer aus dem Paket — bei Branch-Builds wäre GITHUB_REF_NAME "main"
           VERSION="$(python3 -c 'import re;print(re.search(r"__version__ = \"([^\"]+)\"", open("retrosuite/__init__.py").read()).group(1))')"
           ARCH=x86_64 ./appimagetool --appimage-extract-and-run AppDir "RetroSuite-$VERSION-x86_64.AppImage"
-          QT_QPA_PLATFORM=offscreen ./RetroSuite-$VERSION-x86_64.AppImage --version || true
+          # Der Versionsaufruf beendet sich vor QApplication — er beweist nur Python, nicht Qt.
+          GOT="$(QT_QPA_PLATFORM=offscreen ./RetroSuite-$VERSION-x86_64.AppImage --version)"
+          echo "AppImage meldet: $GOT"
+          [ "$GOT" = "Retro Suite $VERSION" ] || { echo "::error::Version aus dem AppImage weicht ab"; exit 1; }
+
+      # Echter GUI-Start unter X: lädt AppRun, gebündeltes Python, Qt und das xcb-Plugin.
+      - name: GUI-Start mit xcb prüfen
+        run: |
+          set -e
+          VERSION="$(python3 -c 'import re;print(re.search(r"__version__ = \"([^\"]+)\"", open("retrosuite/__init__.py").read()).group(1))')"
+          set +e
+          timeout 30 xvfb-run -a env QT_QPA_PLATFORM=xcb \
+            "./RetroSuite-$VERSION-x86_64.AppImage" > gui.log 2>&1
+          rc=$?
+          set -e
+          sed -n '1,40p' gui.log
+          if grep -qiE "could not load the qt platform plugin|libxcb-cursor|cannot open display" gui.log; then
+            echo "::error::Qt-Plattform-Plugin xcb lädt nicht"; exit 1
+          fi
+          if [ "$rc" != "124" ] && [ "$rc" != "143" ]; then
+            echo "::error::GUI endete vorzeitig (rc=$rc)"; exit 1
+          fi
+          echo "GUI lief 30 s mit QT_QPA_PLATFORM=xcb — Bundle in Ordnung"
 
       # cdirip ist GPL-2.0 und reines C: hier für Windows kreuzkompilieren
       - name: Build cdirip for Windows

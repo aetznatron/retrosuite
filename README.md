@@ -64,9 +64,13 @@ content via the tool that wrote it. Existing files are kept as `.old` until you 
 **AppImage** — no install, no root:
 
 ```sh
-chmod +x RetroSuite-0.8.3-x86_64.AppImage
-./RetroSuite-0.8.3-x86_64.AppImage
+chmod +x RetroSuite-0.9.31-x86_64.AppImage
+./RetroSuite-0.9.31-x86_64.AppImage
 ```
+
+The AppImage carries its own Python, Qt and the X libraries Qt needs (`libxcb-cursor0` is not
+installed on Ubuntu/Mint by default); tools are still fetched on first use into
+`~/.local/share/retrosuite` (override with `RETROSUITE_DATA`).
 
 **From source** — Linux, Python 3.12:
 
