@@ -3,7 +3,7 @@
 | Platform | File | Notes |
 |---|---|---|
 | Linux x86_64 | `RetroSuite-0.9.3a-x86_64.AppImage` (105 MB) | no install, no root; tools are fetched on first use |
-| Windows x64 | `RetroSuite-0.9.3a-windows-x64.zip` (96 MB) | unzip anywhere writable, run `RetroSuite\RetroSuite.exe` |
+| Windows x64 | `RetroSuite-0.9.3a-windows-x64.zip` (93 MB) | unzip anywhere writable, run `RetroSuite\RetroSuite.exe` |
 | Tools | `cdirip-windows-x64.zip` (167 KB) | prebuilt `cdirip` for Windows (GPL-2.0); the tool dialog also fetches it |
 
 Same application code as 0.9.3. The only change is packaging: the AppImage now starts, and both
@@ -47,6 +47,15 @@ Measured on a machine without the system package, same bundle, two environments:
   The old smoke test (`--version || true`) returned before `QApplication`, so it proved nothing
   about Qt and would have passed on a broken bundle.
 - The version printed by the AppImage is compared against `retrosuite/__init__.py`.
+
+### Verified
+
+- CI, clean Ubuntu 22.04 runner: `ldd` gate green, AppImage reports `Retro Suite 0.9.3a`, GUI up
+  for 30 s with `QT_QPA_PLATFORM=xcb`.
+- Linux Mint 22.3 **without** a system-wide `libxcb-cursor0`: window up, no output on the terminal,
+  still running after 12 s.
+- Windows 11: `RetroSuite.exe --version` → `Retro Suite 0.9.3a`, exit code 0; `data\` and `config\`
+  created next to the EXE; process alive after 15 s (no console, no crash, `data\tmp` empty).
 
 ### Known limits
 
