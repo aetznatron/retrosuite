@@ -36,6 +36,7 @@ class Asset:
     args: tuple[str, ...] = ()       # Zusatzargumente für .exe-Installer
     tree: str = ""                   # Zielordner unter data_dir() für Bündel mit DLLs
     nested: bool = False             # Zip enthält noch ein tar.gz
+    members: tuple[str, ...] = ()    # nur diese Dateien nach bin/ übernehmen
     tag_filter: str = ""             # Regex für Tag-Ermittlung (sonst "latest")
 
 
@@ -118,7 +119,10 @@ WINDOWS_ASSETS: dict[str, Asset] = {
     "7z": Asset(
         repo="ip7z/7zip",
         asset="7z{tag_no_dot}-x64.exe",
-        kind="exe-installer",
+        # Der Installer verlangt Administratorrechte ("erhöhte Rechte"); wir schneiden
+        # stattdessen den PE-Stub ab und entpacken das 7z mit tar.exe (libarchive).
+        kind="sfx-strip",
+        members=("7z.exe", "7z.dll", "License.txt"),
         binary="7z.exe",
         args=("/S",),
     ),
@@ -240,6 +244,40 @@ def _tmp_dir() -> str:
     return folder
 
 
+def _overlay_offset(daten: bytes) -> int:
+    """Offset, an dem der PE-Overlay (das angehängte 7z) beginnt."""
+    if daten[:2] != b"MZ":
+        raise RuntimeError("keine PE-Datei")
+    pe = int.from_bytes(daten[0x3C:0x40], "little")
+    if daten[pe:pe + 4] != b"PE\0\0":
+        raise RuntimeError("PE-Kopf nicht gefunden")
+    anzahl = int.from_bytes(daten[pe + 6:pe + 8], "little")
+    groesse_optional = int.from_bytes(daten[pe + 20:pe + 22], "little")
+    kopf = pe + 24 + groesse_optional
+    ende = 0
+    for nummer in range(anzahl):
+        eintrag = kopf + nummer * 40
+        roh = int.from_bytes(daten[eintrag + 16:eintrag + 20], "little")
+        laenge = int.from_bytes(daten[eintrag + 20:eintrag + 24], "little")
+        ende = max(ende, roh + laenge)
+    return ende
+
+
+def _strip_stub(exe_pfad: str, tmp: str) -> str:
+    """Selbstentpackendes 7z in ein reines .7z verwandeln (ohne den Stub auszuführen)."""
+    with open(exe_pfad, "rb") as handle:
+        daten = handle.read()
+    stelle = _overlay_offset(daten)
+    while stelle < len(daten) and daten[stelle:stelle + 6] != b"7z\xbc\xaf\x27\x1c":
+        stelle += 1
+        if stelle > _overlay_offset(daten) + 4096:
+            raise RuntimeError("7z-Signatur hinter dem PE-Stub nicht gefunden")
+    ziel = os.path.join(tmp, "archiv.7z")
+    with open(ziel, "wb") as handle:
+        handle.write(daten[stelle:])
+    return ziel
+
+
 def install(tool_id: str, log=print) -> tuple[bool, str]:
     """Ein Werkzeug nach ``bin`` holen. Gibt (ok, Meldung) zurück."""
     quelle = WINDOWS_ASSETS.get(tool_id)
@@ -268,6 +306,22 @@ def install(tool_id: str, log=print) -> tuple[bool, str]:
         ziel = os.path.join(tmp, os.path.basename(url))
         log(f"  {tool_id}: {url}")
         _download(url, ziel, log)
+
+        if quelle.kind == "sfx-strip":
+            log("  selbstentpackendes 7z wird ohne Installer entpackt …")
+            archiv = _strip_stub(ziel, tmp)
+            entpackt = os.path.join(tmp, "x")
+            _unpack(archiv, entpackt, "7z", log)
+            geholt = 0
+            for member in quelle.members:
+                gefunden = _find_binary(entpackt, member)
+                if gefunden:
+                    shutil.copy2(gefunden, os.path.join(bin_ordner, member))
+                    geholt += 1
+            if not os.path.isfile(os.path.join(bin_ordner, "7z.exe")):
+                return False, f"{tool_id}: 7z.exe nicht im Archiv"
+            log(f"  {geholt} Dateien nach {bin_ordner}")
+            return True, f"{tool_id}: {os.path.join(bin_ordner, '7z.exe')}"
 
         if quelle.tree:
             ziel_baum = os.path.join(data_dir(), quelle.tree)
