@@ -826,7 +826,8 @@ def main() -> int:
     with open(os.path.join(ps3_src, "PS3_GAME", "PARAM.SFO"), "wb") as handle:
         handle.write(b"\0PSF" + b"\0" * 60)
     with open(os.path.join(ps3_src, "PS3_GAME", "USRDIR", "EBOOT.BIN"), "wb") as handle:
-        handle.write(b"SCE\0" + b"\0" * 4092)
+        # kein SCE-und kein ELF-Kopf -> sieht wie Ciphertext aus, also entschlüsselbar
+        handle.write(bytes(range(256)) * 16)
     ps3_iso = os.path.join(tmp, "PS3 Probe.iso")
     subprocess.run(
         [registry.path("genisoimage"), "-quiet", "-o", ps3_iso, "-V", "PS3PROBE",
@@ -857,6 +858,26 @@ def main() -> int:
         print("FAIL: Karte 'Entschlüsseln' ist trotz PS3 gesperrt", file=sys.stderr)
         return 1
     print("ui ps3 ok: Zeile nur bei PS3, Prüfen aktiv, Karte 'Entschlüsseln' vorhanden")
+
+    # Der Schlüsselordner steht nur in der Konfiguration — er muss trotzdem im Plan landen
+    ps3_keys = os.path.join(tmp, "ps3-keys")
+    os.makedirs(ps3_keys, exist_ok=True)
+    with open(os.path.join(ps3_keys, "PS3 Probe (Europe).dkey"), "w") as handle:
+        handle.write("44" * 16 + "\n")
+    window.config["key_dir"] = ps3_keys
+    entschluesseln.radio.setChecked(True)
+    app.processEvents()
+    window.enqueue()
+    app.processEvents()
+    gestellt = [job for job in window.queue if job.plan.target.id == "ps3_decrypt"]
+    if not gestellt:
+        print("FAIL: Entschlüsseln wurde nicht eingereiht", file=sys.stderr)
+        return 1
+    grund = gestellt[-1].plan.blocked or ""
+    if "Schlüsselordner" in grund or "kein Schlüssel" in grund:
+        print(f"FAIL: Schlüsselordner kommt nicht im Plan an: {grund}", file=sys.stderr)
+        return 1
+    print("ui ps3 schluessel ok: key_dir aus der Konfiguration erreicht den Plan")
 
     # ---- Prüfsumme anzeigen: ohne Umbau, als Textdokument --------------
     window.add_paths([cue_path])

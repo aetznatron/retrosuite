@@ -339,6 +339,16 @@ class MainWindow(QMainWindow):
         except OSError:
             pass
 
+    def _with_key_dir(self, target, options: dict) -> dict:
+        """Schlüsselordner aus der Konfiguration in die Planoptionen legen.
+
+        Er steht bewusst nicht auf der Karte (nur in der Konfiguration) — der Plan
+        braucht ihn aber, sonst bricht die Vorprüfung mit "kein Schlüsselordner" ab.
+        """
+        if getattr(target, "id", "") == "ps3_decrypt":
+            options["key_dir"] = str(self.config.get("key_dir") or "")
+        return options
+
     def _option_values(self, target_id: str) -> dict:
         values = self.config.setdefault("options", {}).setdefault(target_id, {})
         if target_id == "ps3_decrypt":
@@ -1375,6 +1385,7 @@ class MainWindow(QMainWindow):
             return
         options = dict(card.options())
         options["verify"] = self.verify_check.isChecked()
+        self._with_key_dir(card.target, options)
         self._save_current_options()
         if card.target.id == "create" and len(targets) > 1:
             options["name"] = ""  # one fixed name would collide across folders
@@ -1412,7 +1423,9 @@ class MainWindow(QMainWindow):
             ):
                 skipped += 1
                 continue
-            for plan in pipeline.plans_for(media_set, card.target, options, self.registry):
+            for plan in pipeline.plans_for(
+                media_set, card.target, self._with_key_dir(card.target, dict(options)), self.registry
+            ):
                 job = model.Job(plan)
                 self.queue.append(job)
                 self._add_queue_row(job)
@@ -1651,7 +1664,7 @@ class MainWindow(QMainWindow):
                 continue
             options = dict(info.get("optionen") or {})
             options["verify"] = self.verify_check.isChecked()
-            options.setdefault("key_dir", str(self.config.get("key_dir") or ""))
+            self._with_key_dir(target, options)
             for plan in pipeline.plans_for(media_set, target, options, self.registry):
                 job = model.Job(plan)
                 self.queue.append(job)
