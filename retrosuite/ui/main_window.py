@@ -340,7 +340,11 @@ class MainWindow(QMainWindow):
             pass
 
     def _option_values(self, target_id: str) -> dict:
-        return self.config.setdefault("options", {}).setdefault(target_id, {})
+        values = self.config.setdefault("options", {}).setdefault(target_id, {})
+        if target_id == "ps3_decrypt":
+            # Der Schlüsselordner steht in der Konfiguration, nicht in der Karte
+            values["key_dir"] = str(self.config.get("key_dir") or "")
+        return values
 
     def _restore_column_widths(self) -> None:
         pairs = (
@@ -933,14 +937,6 @@ class MainWindow(QMainWindow):
         self.btn_ps3.clicked.connect(self.check_ps3_eboot)
         self.btn_ps3.setEnabled(False)
         layout.addWidget(self.btn_ps3)
-        self.btn_ps3_dec = QPushButton("Entschlüsseln…")
-        self.btn_ps3_dec.setToolTip(
-            "ISO mit dem gefundenen Disc-Key entschlüsseln (PS3Dec) — das Original bleibt "
-            "unangetastet, das Ergebnis heißt '<Spiel> (entschlüsselt).iso'"
-        )
-        self.btn_ps3_dec.clicked.connect(self.decrypt_ps3)
-        self.btn_ps3_dec.setEnabled(False)
-        layout.addWidget(self.btn_ps3_dec)
         layout.addStretch(1)
         row.setVisible(False)
         return row
@@ -980,95 +976,7 @@ class MainWindow(QMainWindow):
 
         threading.Thread(target=work, name="ps3-eboot", daemon=True).start()
 
-    def decrypt_ps3(self) -> None:
-        """ISO über PS3Dec entschlüsseln — Original bleibt, Ausgabe daneben."""
-        media_set = self.current_set
-        if media_set is None or not media_set.primary:
-            self.status_label.setText("Erst ein PS3-Image aus der Bibliothek auswählen.")
-            return
-        if getattr(self, "_ps3_job", None) is not None:
-            self.status_label.setText("Es läuft schon eine Entschlüsselung.")
-            return
-        iso = media_set.primary
-        binary = self.registry.path("ps3dec")
-        if not binary:
-            self.status_label.setText(
-                "ps3dec fehlt — Konfiguration → Werkzeugstatus → ps3dec installieren"
-            )
-            self._append_log("ps3dec fehlt: Konfiguration → Werkzeugstatus → Installieren")
-            return
-        key_dir = str(self.config.get("key_dir") or "")
-        self.status_label.setText(f"Prüfe {os.path.basename(iso)} …")
-        encrypted, why = ps3dec.looks_encrypted(iso)
-        if not encrypted:
-            self.status_label.setText(f"Nichts zu entschlüsseln: {why}")
-            self._append_log(f"{os.path.basename(iso)}: {why}")
-            return
-        start = str(self.config.get("ps3_out_dir") or os.path.dirname(iso) or "")
-        out_dir = QFileDialog.getExistingDirectory(
-            self, "Zielordner für das entschlüsselte ISO", start
-        )
-        if not out_dir:
-            return
-        job = ps3dec.plan(iso, key_dir, out_dir)
-        if not job.ok and "kein Schlüssel" in job.blocked:
-            # Kein Namens-Treffer: Schlüsseldatei von Hand wählen (z. B. andere Edition)
-            chosen, _filter = QFileDialog.getOpenFileName(
-                self,
-                "Disc-Key wählen (.dkey)",
-                key_dir or start,
-                "Disc-Key (*.dkey);;Alle Dateien (*)",
-            )
-            if not chosen:
-                self.status_label.setText(job.blocked)
-                return
-            job = ps3dec.plan(iso, key_dir, out_dir, key_file=chosen)
-        if not job.ok:
-            self.status_label.setText(job.blocked)
-            self._append_log(job.blocked)
-            return
-        self.config["ps3_out_dir"] = out_dir
-        self._save_config()
-        box = self._ps3_queue
-        self._ps3_job = job
-        self.status_label.setText(f"Entschlüsseln: {os.path.basename(iso)} …")
-        self._append_log(f"Entschlüsseln mit ps3dec: {job.note}")
-
-        def work() -> None:
-            try:
-                process = subprocess.Popen(
-                    ps3dec.command(binary, job),
-                    stdout=subprocess.PIPE,
-                    stderr=subprocess.STDOUT,
-                    text=True,
-                    bufsize=1,
-                    **plat.start_kwargs(),
-                )
-            except OSError as error:
-                box.put(("done", (False, f"ps3dec nicht startbar: {error}")))
-                return
-            assert process.stdout is not None
-            for line in process.stdout:
-                text = line.strip()
-                if text:
-                    box.put(("line", text))
-            code = process.wait()
-            if code != 0:
-                box.put(("done", (False, f"ps3dec endete mit Code {code}")))
-                return
-            ok, text = ps3dec.verify(job)
-            box.put(("done", (ok, text)))
-
-        threading.Thread(target=work, name="ps3dec", daemon=True).start()
-
     def _poll_ps3(self) -> None:
-        job = getattr(self, "_ps3_job", None)
-        if job is not None:
-            share = ps3dec.progress(job)
-            if share is not None:
-                self.status_label.setText(
-                    f"Entschlüsseln: {os.path.basename(job.source)} — {share * 100:.0f} %"
-                )
         while True:
             try:
                 kind, payload = self._ps3_queue.get_nowait()
@@ -1283,13 +1191,10 @@ class MainWindow(QMainWindow):
         """PS3-Zeile nur zeigen, wenn ein Satz der Plattform ps3 gewählt ist."""
         zeile = getattr(self, "ps3_row", None)
         knopf = getattr(self, "btn_ps3", None)
-        entschluesseln = getattr(self, "btn_ps3_dec", None)
         if zeile is None or knopf is None:
             return
         ist_ps3 = bool(getattr(self, "current_set", None)) and self.current_set.platform == "ps3"
         knopf.setEnabled(ist_ps3)
-        if entschluesseln is not None:
-            entschluesseln.setEnabled(ist_ps3)
         zeile.setVisible(ist_ps3)
 
     def _build_targets(self) -> None:
@@ -1746,6 +1651,7 @@ class MainWindow(QMainWindow):
                 continue
             options = dict(info.get("optionen") or {})
             options["verify"] = self.verify_check.isChecked()
+            options.setdefault("key_dir", str(self.config.get("key_dir") or ""))
             for plan in pipeline.plans_for(media_set, target, options, self.registry):
                 job = model.Job(plan)
                 self.queue.append(job)

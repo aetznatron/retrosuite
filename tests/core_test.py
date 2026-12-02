@@ -3791,6 +3791,61 @@ def main() -> int:
         return 1
     print("erkennung ok: PS3 auch erkannt, wenn das Wurzelverzeichnis hinter Sektor 32 liegt")
 
+
+    # --- PS3 entschlüsseln als Ziel (Warteschlange, nicht Knopf) ---------
+    zw_src = os.path.join(tmp, "Enc Probe [BLES00001].iso")
+    with open(zw_src, "wb") as handle:
+        handle.write(b"\0" * 4096)
+    zw_keys = os.path.join(tmp, "dkeys-target")
+    os.makedirs(zw_keys, exist_ok=True)
+    with open(os.path.join(zw_keys, "Enc Probe (Europe) (En).dkey"), "w") as handle:
+        handle.write("44" * 16 + "\n")
+    zw_out = os.path.join(tmp, "out-target")
+    os.makedirs(zw_out, exist_ok=True)
+    zw_ziel = pipeline.get_target("ps3_decrypt")
+    if zw_ziel is None:
+        print("FAIL: Ziel ps3_decrypt fehlt", file=sys.stderr)
+        return 1
+    if registry.available("ps3dec"):
+        zw_set = model.set_from_path(zw_src)
+        zw_plan = pipeline.plan(
+            zw_set, zw_ziel, {"out_dir": zw_out, "key_dir": zw_keys}, registry
+        )
+        if zw_plan.blocked:
+            print(f"FAIL: Entschlüsselungsplan blockiert: {zw_plan.blocked}", file=sys.stderr)
+            return 1
+        if not zw_plan.output.endswith("(entschlüsselt).iso"):
+            print(f"FAIL: Zielname: {zw_plan.output}", file=sys.stderr)
+            return 1
+        lauf = [step for step in zw_plan.steps if step.kind == "run"]
+        pruefung = [step for step in zw_plan.steps if step.kind == "verify"]
+        if not lauf or "--dk" not in lauf[0].argv or "-s" not in lauf[0].argv:
+            print(f"FAIL: Aufrufzeile: {lauf[0].argv if lauf else 'kein Lauf'}", file=sys.stderr)
+            return 1
+        if not lauf[0].watch_path.endswith(".part") or lauf[0].watch_bytes != 4096:
+            print(
+                f"FAIL: Fortschritt nicht an der .part-Datei: {lauf[0].watch_path} / "
+                f"{lauf[0].watch_bytes}",
+                file=sys.stderr,
+            )
+            return 1
+        if not pruefung or pruefung[0].verify != "ps3_decrypt":
+            print("FAIL: Prüfschritt fehlt", file=sys.stderr)
+            return 1
+        # ohne Schlüssel muss der Plan blockieren (Vorprüfung, kein Lauf)
+        leer = os.path.join(tmp, "dkeys-leer")
+        os.makedirs(leer, exist_ok=True)
+        ohne = pipeline.plan(zw_set, zw_ziel, {"out_dir": zw_out, "key_dir": leer}, registry)
+        if "kein Schlüssel" not in (ohne.blocked or ""):
+            print(f"FAIL: fehlender Schlüssel blockiert nicht: {ohne.blocked!r}", file=sys.stderr)
+            return 1
+        print(
+            "ps3-ziel ok: Karte plant wie eine Konvertierung (Zielname, --dk/-s, "
+            "Fortschritt aus .part, Prüfschritt), fehlender Schlüssel blockiert"
+        )
+    else:
+        print("ps3-ziel ok: übersprungen (ps3dec nicht installiert)")
+
     shutil.rmtree(tmp, ignore_errors=True)
 
     if pruefe_kein_konsolenfenster():

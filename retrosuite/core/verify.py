@@ -1257,6 +1257,32 @@ VERIFIERS["ps3_iso"] = verify_ps3_iso
 VERIFIERS["ps3_parts"] = verify_ps3_parts
 VERIFIERS["rawcue"] = verify_rawcue
 VERIFIERS["archive"] = verify_archive
+
+
+def verify_ps3_decrypt(plan, _binary: str | None = None) -> tuple[bool, str]:
+    """Entschlüsseltes ISO prüfen: Datei da, gleiche Größe, EBOOT kein Ciphertext mehr."""
+    from . import ps3self
+
+    source = plan.media_set.primary
+    target = plan.output
+    if not os.path.isfile(target):
+        return False, "Ergebnis fehlt"
+    try:
+        src = os.path.getsize(source)
+        dst = os.path.getsize(target)
+    except OSError as error:
+        return False, f"Ergebnis nicht lesbar: {error}"
+    if abs(dst - src) > 2048:
+        return False, f"Größe weicht ab: {dst} statt {src} Byte"
+    info, text = ps3self.probe_image(target)
+    if info is None:
+        return False, text
+    if info.kind == "cipher":
+        return False, "EBOOT ist im Ergebnis noch Ciphertext"
+    return True, f"{os.path.basename(target)} · {dst} Byte · EBOOT lesbar ({info.encrypted_label})"
+
+
+VERIFIERS["ps3_decrypt"] = verify_ps3_decrypt
 def verify_snes_convert(plan, binary: str | None = None) -> tuple[bool, str]:
     """SNES-Umwandlung prüfen: gleiche Nutzdaten, Kopierkopf wie angekündigt."""
     from .detect import snes_header_size

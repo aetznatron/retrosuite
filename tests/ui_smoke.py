@@ -844,14 +844,19 @@ def main() -> int:
     if window.ps3_row.isHidden():
         print("FAIL: PS3-Zeile bleibt bei gewähltem PS3-Satz versteckt", file=sys.stderr)
         return 1
-    if not window.btn_ps3.isEnabled() or not window.btn_ps3_dec.isEnabled():
-        print(
-            f"FAIL: PS3-Knöpfe nicht aktiv (Prüfen {window.btn_ps3.isEnabled()}, "
-            f"Entschlüsseln {window.btn_ps3_dec.isEnabled()})",
-            file=sys.stderr,
-        )
+    if not window.btn_ps3.isEnabled():
+        print("FAIL: Prüfen-Knopf bei PS3-Satz nicht aktiv", file=sys.stderr)
         return 1
-    print("ui ps3 ok: Zeile sichtbar nur bei PS3, beide Knöpfe aktiv")
+    # Entschlüsseln ist jetzt eine Zielkarte (Warteschlange), kein Knopf in der Zeile
+    karten = {getattr(card.target, "id", "") for card in window.cards}
+    if "ps3_decrypt" not in karten:
+        print(f"FAIL: Karte 'Entschlüsseln' fehlt bei PS3: {sorted(karten)}", file=sys.stderr)
+        return 1
+    entschluesseln = next(card for card in window.cards if card.target.id == "ps3_decrypt")
+    if not entschluesseln.radio.isEnabled():
+        print("FAIL: Karte 'Entschlüsseln' ist trotz PS3 gesperrt", file=sys.stderr)
+        return 1
+    print("ui ps3 ok: Zeile nur bei PS3, Prüfen aktiv, Karte 'Entschlüsseln' vorhanden")
 
     # ---- Prüfsumme anzeigen: ohne Umbau, als Textdokument --------------
     window.add_paths([cue_path])

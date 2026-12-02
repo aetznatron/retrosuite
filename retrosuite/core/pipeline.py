@@ -546,6 +546,20 @@ TARGETS: tuple[Target, ...] = (
         ),
     ),
     Target(
+        id="ps3_decrypt",
+        label="Entschlüsseln",
+        description="PS3-ISO mit dem Disc-Key entschlüsseln (PS3Dec) — Original bleibt, Ergebnis als ISO",
+        produces="ISO",
+        tool="ps3dec",
+        kinds=("iso9660", "udf"),
+        disc_suffixes=(".iso",),
+        platforms=("ps3",),
+        options=(
+            Option("out_dir", "Zielordner (leer = neben dem Image)", "text", ""),
+            Option("key", "Schlüsseldatei (.dkey, leer = automatisch suchen)", "text", ""),
+        ),
+    ),
+    Target(
         id="ps3_split",
         label="Konvertiere zu ISO-Teilen (4 GB)",
         description="PS3-ISO für FAT32-Medien in 4-GB-Teile zerlegen (multiman liest sie wieder zusammen)",
@@ -1519,6 +1533,30 @@ def _plan_steps(media_set, target: Target, options: dict, registry) -> Plan:
             Step("Dateibaum prüfen", "verify", verify="ps3_iso", verify_tool="xorriso"),
         ]
 
+    elif target.id == "ps3_decrypt":
+        from . import ps3dec
+
+        out_dir = (options.get("out_dir") or "").strip() or os.path.dirname(primary)
+        key_dir = (options.get("key_dir") or "").strip()
+        key_file = (options.get("key") or "").strip() or None
+        job = ps3dec.plan(primary, key_dir, out_dir, key_file)
+        result.output = job.output
+        if not job.ok:
+            result.blocked = job.blocked
+            return result
+        result.steps = [
+            Step(
+                "Entschlüsseln",
+                "run",
+                ps3dec.command(binary, job),
+                cwd=out_dir,
+                # PS3Dec schreibt keine Prozente: die wachsende .part-Datei ist der Fortschritt
+                watch_path=job.part,
+                watch_bytes=os.path.getsize(primary),
+            ),
+            Step("Ergebnis prüfen", "verify", verify="ps3_decrypt"),
+        ]
+
     elif target.id == "ps3_iso_folder":
         out_base = (options.get("out_dir") or "").strip() or os.path.dirname(primary)
         target_dir = os.path.join(out_base, _stem(primary))
@@ -2152,6 +2190,27 @@ def preflight(plan: Plan, registry, dry: bool = False) -> None:
         plan.blocked = plan.blocked or reason
         return
     binary = registry.path(target.tool) if target.tool else None
+
+    if target.id == "ps3_decrypt":
+        from . import ps3dec
+
+        options = plan.options
+        out_dir = (options.get("out_dir") or "").strip() or os.path.dirname(plan.media_set.primary)
+        job = ps3dec.plan(
+            plan.media_set.primary,
+            (options.get("key_dir") or "").strip(),
+            out_dir,
+            (options.get("key") or "").strip() or None,
+        )
+        if not job.ok:
+            plan.blocked = job.blocked
+            return
+        offen, warum = ps3dec.already_open(plan.media_set.primary)
+        if offen:
+            plan.blocked = f"nichts zu entschlüsseln: {warum}"
+            return
+        plan.expected = {"bytes": os.path.getsize(plan.media_set.primary)}
+        return
 
     if target.id == "extract":
         if os.path.isdir(plan.output) and os.listdir(plan.output):

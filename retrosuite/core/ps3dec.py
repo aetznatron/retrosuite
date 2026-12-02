@@ -66,6 +66,21 @@ def looks_encrypted(iso: str) -> tuple[bool, str]:
     return False, f"EBOOT.BIN ist lesbar ({info.encrypted_label}) — ISO ist bereits offen"
 
 
+def already_open(iso: str) -> tuple[bool, str]:
+    """Ist das ISO schon offen (EBOOT lesbar)? Dann gibt es nichts zu entschlüsseln.
+
+    ``False`` heißt „nicht feststellbar" — bei unlesbaren Dateien soll die Vorprüfung
+    nicht blockieren, das erledigt der Lauf selbst.
+    """
+    info, text = ps3self.probe_image(iso)
+    if info is None:
+        return False, text
+    if info.kind in ("self", "elf"):
+        # Kurz halten: die Zeile landet als Sperrgrund in der Warteschlange
+        return True, f"EBOOT.BIN ist bereits lesbar ({info.encrypted_label})"
+    return False, text
+
+
 def plan(iso: str, key_dir: str, out_dir: str, key_file: str | None = None) -> DecryptPlan:
     """Vorprüfung: Quelle, Schlüssel, Zielordner, Platz. Schreibt nichts."""
     out_dir = out_dir or os.path.dirname(iso) or "."
