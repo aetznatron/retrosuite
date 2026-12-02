@@ -25,7 +25,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.dirname(HERE))
 
 import retrosuite  # noqa: E402
-from retrosuite.core import actions, detect, model, pipeline, tools, verify  # noqa: E402
+from retrosuite.core import actions, detect, model, pipeline, ps3self, tools, verify  # noqa: E402
 from retrosuite.core.runner import Runner  # noqa: E402
 
 XGD1_PAD = 0x18300000
@@ -310,6 +310,13 @@ def pruefe_kein_konsolenfenster() -> int:
 
 
 def main() -> int:
+    # Gebündelte Bibliotheken (libzopfli für maxcso, libutf8proc für chdman) müssen auch
+    # für direkte Aufrufe aus dem Test im Suchpfad liegen — genau wie bei der App
+    # (``tools.child_env()``); ohne sie enden Werkzeuge mit Exit 127.
+    bundled = os.path.join(tools.APP_DATA, "lib", "usr", "lib", "x86_64-linux-gnu")
+    if os.path.isdir(bundled):
+        existing = os.environ.get("LD_LIBRARY_PATH", "")
+        os.environ["LD_LIBRARY_PATH"] = bundled + (":" + existing if existing else "")
     registry = tools.ToolRegistry()
     print("Werkzeuge:", registry.summary())
     if not registry.available("extract-xiso"):
@@ -3616,6 +3623,69 @@ def main() -> int:
         print(f"FAIL: DAT-Bericht: {bericht}", file=sys.stderr)
         return 1
     print(f"dat ok: Logiqx + clrmamepro + DAT im ZIP, Treffer/Name/unbekannt erkannt, Bericht {os.path.basename(bericht)}")
+
+    # --- PS3-EBOOT: SELF-Kopf lesen und Schlüsseldatei zuordnen ----------
+    kopf = bytearray(4096)
+    kopf[0:4] = b"SCE\0"
+    struct.pack_into(">I", kopf, 4, 2)
+    struct.pack_into(">H", kopf, 8, 0x001C)
+    struct.pack_into(">Q", kopf, 0x28, 0x70)  # ELF-Kopf landet bei 0x90
+    kopf[0x90:0x94] = b"\x7fELF"
+    kopf[0x94] = 2  # 64 Bit
+    kopf[0x95] = 2  # big endian
+    struct.pack_into(">H", kopf, 0x90 + 0x12, 0x15)  # PowerPC64
+    struct.pack_into(">Q", kopf, 0x90 + 0x18, 0x15C97C8)
+    info = ps3self.parse_self(bytes(kopf), "PS3_GAME/USRDIR/EBOOT.BIN;1", 23553920)
+    if info.kind != "self" or not info.encrypted or info.elf_machine != 0x15:
+        print(f"FAIL: SELF-Kopf: {info}", file=sys.stderr)
+        return 1
+    if info.elf_entry != 0x15C97C8 or info.flags != 0x001C or info.version != 2:
+        print(f"FAIL: SELF-Felder: entry {info.elf_entry:#x} flags {info.flags:#x}", file=sys.stderr)
+        return 1
+    nur_elf = bytearray(4096)
+    nur_elf[0:4] = b"\x7fELF"
+    nur_elf[4] = 2
+    nur_elf[5] = 2
+    struct.pack_into(">H", nur_elf, 0x12, 0x15)
+    struct.pack_into(">Q", nur_elf, 0x18, 0x1000)
+    entschluesselt = ps3self.parse_self(bytes(nur_elf), "EBOOT.BIN", 4096)
+    if entschluesselt.kind != "elf" or entschluesselt.encrypted:
+        print(f"FAIL: ELF nicht erkannt: {entschluesselt}", file=sys.stderr)
+        return 1
+    muell = ps3self.parse_self(b"\x00" * 4096, "EBOOT.BIN", 4096)
+    if muell.kind != "unbekannt":
+        print(f"FAIL: Müll als EBOOT erkannt: {muell.kind}", file=sys.stderr)
+        return 1
+
+    schluessel = os.path.join(tmp, "dkeys")
+    os.makedirs(schluessel, exist_ok=True)
+    with open(os.path.join(schluessel, "Aliens vs. Predator (Asia) (En).dkey"), "w") as handle:
+        handle.write("11" * 16 + "\n")
+    with open(os.path.join(schluessel, "Aliens vs. Predator (Europe) (En,Fr).dkey"), "w") as handle:
+        handle.write("22" * 16 + "\n")
+    with open(os.path.join(schluessel, "Kaputt.dkey"), "w") as handle:
+        handle.write("nicht hex\n")
+    treffer, weitere = ps3self.match_key("Aliens vs Predator [BLES00585].iso", schluessel)
+    if not treffer or "Europe" not in treffer:
+        print(f"FAIL: Schlüsselzuordnung: {treffer} / {weitere}", file=sys.stderr)
+        return 1
+    if ps3self.key_value(treffer) != "22" * 16:
+        print(f"FAIL: Schlüsselwert: {ps3self.key_value(treffer)}", file=sys.stderr)
+        return 1
+    if ps3self.key_value(os.path.join(schluessel, "Kaputt.dkey")) is not None:
+        print("FAIL: ungültige .dkey akzeptiert", file=sys.stderr)
+        return 1
+    if ps3self.key_title("Aliens vs. Predator (Europe).dkey") != "aliens vs predator":
+        print(f"FAIL: Titel: {ps3self.key_title('Aliens vs. Predator (Europe).dkey')}", file=sys.stderr)
+        return 1
+    ohne, _ = ps3self.match_key("ArcaniA [BLES01783].iso", schluessel)
+    if ohne is not None:
+        print(f"FAIL: falscher Schlüssel zugeordnet: {ohne}", file=sys.stderr)
+        return 1
+    print(
+        "ps3-eboot ok: SELF/ELF/Müll unterschieden, ELF-Kopf gelesen, "
+        "Region bevorzugt, ungültige .dkey abgelehnt, kein falscher Treffer"
+    )
 
     shutil.rmtree(tmp, ignore_errors=True)
 

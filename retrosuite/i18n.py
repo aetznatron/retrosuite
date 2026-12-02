@@ -142,6 +142,12 @@ EN: dict[str, str] = {
     "Prüfen": "Check",
     "Wählen…": "Choose…",
     "Ordner wählen": "Choose folder",
+    "PS3-EBOOT": "PS3 EBOOT",
+    "Schlüsselordner…": "Key folder…",
+    "PS3-Schlüsselordner…": "PS3 key folder…",
+    "Schlüssel": "Key",
+    "kein Schlüsselordner eingestellt": "no key folder configured",
+    "Ordner mit den PS3-Schlüsseldateien": "Folder with the PS3 key files",
     # --- Ziele und Beschreibungen ----------------------------------------
     "Aktion": "Action",
     "Quelle": "Source",

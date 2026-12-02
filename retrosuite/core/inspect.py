@@ -286,6 +286,35 @@ def _file_reader(path: str):
     return read
 
 
+def sector_reader(path: str):
+    """Öffentlicher Sektorleser für ISO/UDF-Images: ``read(lba, count) -> bytes``."""
+    return _file_reader(path)
+
+
+def walk_records(read, limit: int = MAX_ENTRIES) -> list[tuple[str, bool, int, int]]:
+    """Alle ISO9660-Einträge als ``(Pfad, ist_Ordner, Extent, Größe)``.
+
+    Anders als ``Listing`` behält diese Liste die Extents: damit lässt sich eine
+    einzelne Datei (z. B. ``EBOOT.BIN``) gezielt lesen, ohne das Image zu entpacken.
+    """
+    volume = IsoVolume(read, limit)
+    entries: list[tuple[str, bool, int, int]] = []
+    if volume.root is None:
+        return entries
+
+    def walk(extent: int, size: int, prefix: str, depth: int) -> None:
+        if depth > MAX_DEPTH or len(entries) >= limit:
+            return
+        for record in volume.records(extent, size):
+            path = prefix + record.name
+            entries.append((path, record.is_dir, record.extent, record.size))
+            if record.is_dir:
+                walk(record.extent, record.size, path + "/", depth + 1)
+
+    walk(volume.root.extent, volume.root.size, "", 0)
+    return entries
+
+
 def _chd_reader(path: str):
     from . import chdread
 

@@ -51,6 +51,7 @@ from ..core import (
     model,
     pipeline,
     profiles,
+    ps3self,
     runner,
     toolfetch,
     tools,
@@ -296,6 +297,9 @@ class MainWindow(QMainWindow):
         self._dat_queue: queue_module.Queue = queue_module.Queue()
         self.dat_current = None  # geladenes core.dat.Dat
         self.last_dat_text = ""
+        self.ps3_row: QWidget | None = None
+        self._ps3_queue: queue_module.Queue = queue_module.Queue()
+        self.last_ps3_text = ""
 
         self.setWindowTitle(f"{APP_NAME} {__version__}")
         self.setStyleSheet(STYLESHEET)
@@ -495,8 +499,10 @@ class MainWindow(QMainWindow):
         self.tools_layout.setSpacing(6)
         self.checksum_row = self._build_checksum_row()
         self.dat_row = self._build_dat_row()
+        self.ps3_row = self._build_ps3_row()
         self.tools_layout.addWidget(self.checksum_row)
         self.tools_layout.addWidget(self.dat_row)
+        self.tools_layout.addWidget(self.ps3_row)
         self.tools_layout.addStretch(1)
         self.tools_scroll = QScrollArea()
         self.tools_scroll.setWidgetResizable(True)
@@ -656,6 +662,9 @@ class MainWindow(QMainWindow):
         act_tools = QAction(tr("Werkzeugstatus…"), self)
         act_tools.triggered.connect(self.open_tools)
         tools_menu.addAction(act_tools)
+        act_keydir = QAction(tr("PS3-Schlüsselordner…"), self)
+        act_keydir.triggered.connect(self.choose_key_dir)
+        tools_menu.addAction(act_keydir)
 
         # Sprache: Umschalten baut das Fenster neu auf (die Bibliothek wird mitgenommen)
         lang_menu = tools_menu.addMenu(tr("Sprache"))
@@ -903,6 +912,94 @@ class MainWindow(QMainWindow):
         layout.addStretch(1)
         return row
 
+    def _build_ps3_row(self) -> QWidget:
+        """PS3-EBOOT-Zeile: verschlüsseltes SELF erkennen, Schlüsselordner zeigen."""
+        row = QWidget()
+        layout = QHBoxLayout(row)
+        layout.setContentsMargins(10, 0, 10, 6)
+        layout.setSpacing(6)
+        layout.addWidget(QLabel("PS3-EBOOT"))
+        self.btn_ps3 = QPushButton("Prüfen")
+        self.btn_ps3.setToolTip(
+            "EBOOT.BIN im ausgewählten PS3-ISO lesen: SELF (verschlüsselt) oder schon ELF — "
+            "ohne das Image zu entpacken, Ergebnis im Verlauf"
+        )
+        self.btn_ps3.clicked.connect(self.check_ps3_eboot)
+        self.btn_ps3.setEnabled(False)
+        layout.addWidget(self.btn_ps3)
+        self.btn_ps3_keys = QPushButton("Schlüsselordner…")
+        self.btn_ps3_keys.setToolTip(
+            "Ordner mit den .dkey-Dateien wählen — die Schlüssel bleiben, wo sie sind, "
+            "das Programm liest sie nur"
+        )
+        self.btn_ps3_keys.clicked.connect(self.choose_key_dir)
+        layout.addWidget(self.btn_ps3_keys)
+        self.ps3_key_label = QLabel()
+        self.ps3_key_label.setTextInteractionFlags(Qt.TextSelectableByMouse)
+        layout.addWidget(self.ps3_key_label)
+        layout.addStretch(1)
+        self._update_key_label()
+        return row
+
+    def _update_key_label(self) -> None:
+        folder = str(self.config.get("key_dir") or "")
+        label = getattr(self, "ps3_key_label", None)
+        if label is None:
+            return
+        if not folder:
+            label.setText(tr("kein Schlüsselordner eingestellt"))
+            label.setToolTip("")
+            return
+        parts = [part for part in folder.rstrip("/").split("/") if part]
+        short = "/".join(parts[-2:]) if len(parts) >= 2 else folder
+        label.setText(f"{tr('Schlüssel')}: …/{short}")
+        label.setToolTip(folder)
+
+    def choose_key_dir(self) -> None:
+        start = str(self.config.get("key_dir") or self.config.get("last_dir") or "")
+        folder = QFileDialog.getExistingDirectory(self, "Ordner mit den PS3-Schlüsseldateien", start)
+        if not folder:
+            return
+        self.config["key_dir"] = folder
+        self._save_config()
+        self._update_key_label()
+        count = len(ps3self.key_files(folder))
+        self.status_label.setText(f"Schlüsselordner gesetzt: {count} .dkey-Dateien")
+        self._append_log(f"Schlüsselordner: {folder} ({count} .dkey-Dateien)")
+
+    def check_ps3_eboot(self) -> None:
+        """EBOOT-Kopf des ausgewählten PS3-Images lesen (kein Entpacken, kein Schreiben)."""
+        media_set = self.current_set
+        if media_set is None:
+            self.status_label.setText("Erst ein PS3-Image aus der Bibliothek auswählen.")
+            return
+        path = media_set.primary
+        if not os.path.isfile(path):
+            self.status_label.setText(f"Nicht lesbar: {path}")
+            return
+        key_dir = str(self.config.get("key_dir") or "")
+        self.status_label.setText("PS3-EBOOT wird gelesen …")
+        self._append_log(f"PS3-EBOOT: {os.path.basename(path)}")
+        box = self._ps3_queue
+
+        def work() -> None:
+            try:
+                _info, text = ps3self.probe_image(path, key_dir)
+            except Exception as error:  # noqa: BLE001 - Meldung statt Absturz
+                text = f"{os.path.basename(path)}: Fehler beim Lesen ({type(error).__name__}: {error})"
+            box.put(text)
+
+        threading.Thread(target=work, name="ps3-eboot", daemon=True).start()
+
+    def _poll_ps3(self) -> None:
+        try:
+            text = self._ps3_queue.get_nowait()
+        except queue_module.Empty:
+            return
+        self.last_ps3_text = text
+        self._append_log(f"  {text}")
+        self.status_label.setText(text)
+
     def _build_dat_row(self) -> QWidget:
         """DAT-Prüfung als eigene Zeile unter der Prüfsummen-Zeile."""
         row = QWidget()
@@ -1054,6 +1151,8 @@ class MainWindow(QMainWindow):
         self.btn_cue.setEnabled(False)
         if getattr(self, "btn_checksum", None) is not None:
             self.btn_checksum.setEnabled(False)
+        if getattr(self, "btn_ps3", None) is not None:
+            self.btn_ps3.setEnabled(False)
         if getattr(self, "btn_dat_check", None) is not None:
             self.btn_dat_check.setEnabled(bool(getattr(self, "dat_current", None)))
         self._reload_profiles()
@@ -1085,6 +1184,8 @@ class MainWindow(QMainWindow):
         self.btn_inspect.setEnabled(bool(self.current_set))
         self.btn_cue.setEnabled(bool(self.current_set) and self.current_set.kind in cueedit.CUE_KINDS)
         self.btn_checksum.setEnabled(self.current_set is not None)
+        if getattr(self, "btn_ps3", None) is not None:
+            self.btn_ps3.setEnabled(bool(self.current_set) and self.current_set.platform == "ps3")
 
     def _build_targets(self) -> None:
         self._clear_targets()
@@ -1633,6 +1734,7 @@ class MainWindow(QMainWindow):
     def _drain_events(self) -> None:
         self._poll_checksum()
         self._poll_dat()
+        self._poll_ps3()
         processed = 0
         while processed < 500:
             try:
