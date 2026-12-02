@@ -347,6 +347,11 @@ class MainWindow(QMainWindow):
         """
         if getattr(target, "id", "") == "ps3_decrypt":
             options["key_dir"] = str(self.config.get("key_dir") or "")
+            if not options["key_dir"]:
+                self._append_log(
+                    "Entschlüsseln: kein Schlüsselordner in der Konfiguration "
+                    "gesetzt (Konfiguration → PS3-Schlüsselordner…)"
+                )
         return options
 
     def _option_values(self, target_id: str) -> dict:
@@ -975,6 +980,12 @@ class MainWindow(QMainWindow):
         key_dir = str(self.config.get("key_dir") or "")
         self.status_label.setText("PS3-EBOOT wird gelesen …")
         self._append_log(f"PS3-EBOOT: {os.path.basename(path)}")
+        # Diagnose: ohne diese Zeile ist bei falscher Meldung nicht zu sehen,
+        # welche Version läuft und welchen Ordner sie tatsächlich liest.
+        self._append_log(
+            f"  Version {__version__} · Schlüsselordner: "
+            f"{key_dir if key_dir else 'nicht gesetzt (Konfiguration → PS3-Schlüsselordner…)'}"
+        )
         box = self._ps3_queue
 
         def work() -> None:
