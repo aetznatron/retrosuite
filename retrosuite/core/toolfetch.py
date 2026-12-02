@@ -61,6 +61,13 @@ WINDOWS_ASSETS: dict[str, Asset] = {
         kind="7z",
         binary="maxcso.exe",
     ),
+    "ps3dec": Asset(
+        # Rust-Release: ps3dec.exe liegt im ZIP auf der obersten Ebene
+        repo="Redrrx/ps3dec",
+        asset="ps3dec-x86_64-pc-windows-msvc.zip",
+        kind="zip",
+        binary="ps3dec.exe",
+    ),
     "chdman": Asset(
         repo="mamedev/mame",
         asset="mame{tag_numbers}b_x64.exe",   # selbstentpackendes 7z der MAME-Binaries

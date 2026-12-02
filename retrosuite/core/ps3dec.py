@@ -1,0 +1,165 @@
+"""PS3-ISO entschlüsseln — über PS3Dec, nicht über eigene Krypto.
+
+Gemessen an ``Alpha Protocol [BLES00704].iso`` (6,4 GB, Quelle über SMB, Ziel lokal):
+rund 17 MB/s, also ~6 Minuten. PS3Dec schreibt zuerst ``<name>.iso.part`` und
+``<name>.iso.resume`` und benennt am Ende in ``<name>.iso`` um; der Fortschritt
+lässt sich deshalb an der wachsenden ``.part``-Datei ablesen (das Werkzeug selbst
+schreibt nur beim Start eine Logzeile).
+
+Der Disc-Key kommt aus einer ``.dkey``-Datei in einem Ordner, den der Nutzer in der
+Konfiguration angibt. Er wird **nicht** mitgeliefert, nicht kopiert und nicht
+protokolliert; er geht als Argument an das Werkzeug (PS3Dec kennt keinen Dateiweg
+für den Schlüssel).
+"""
+
+from __future__ import annotations
+
+import os
+import shutil
+from dataclasses import dataclass
+
+from . import ps3self
+
+TOOL_ID = "ps3dec"
+OUTPUT_SUFFIX = " (entschlüsselt)"
+PART_SUFFIX = ".part"
+RESUME_SUFFIX = ".resume"
+MIN_FREE_FACTOR = 1.05  # etwas Luft über der Quellgröße
+
+
+@dataclass
+class DecryptPlan:
+    source: str
+    key_file: str
+    key: str
+    out_dir: str
+    out_stem: str
+    output: str
+    part: str
+    blocked: str = ""
+    note: str = ""
+
+    @property
+    def ok(self) -> bool:
+        return not self.blocked
+
+
+def output_stem(iso: str) -> str:
+    """Zielname ohne Endung: ``Alpha Protocol [BLES00704].iso`` → ``… (entschlüsselt)``."""
+    stem = os.path.splitext(os.path.basename(iso))[0]
+    return stem + OUTPUT_SUFFIX
+
+
+def plan(iso: str, key_dir: str, out_dir: str, key_file: str | None = None) -> DecryptPlan:
+    """Vorprüfung: Quelle, Schlüssel, Zielordner, Platz. Schreibt nichts."""
+    out_dir = out_dir or os.path.dirname(iso) or "."
+    stem = output_stem(iso)
+    output = os.path.join(out_dir, stem + ".iso")
+    result = DecryptPlan(
+        source=iso,
+        key_file=key_file or "",
+        key="",
+        out_dir=out_dir,
+        out_stem=stem,
+        output=output,
+        part=output + PART_SUFFIX,
+    )
+    if not os.path.isfile(iso):
+        result.blocked = f"Quelle nicht lesbar: {iso}"
+        return result
+    chosen = key_file
+    if not chosen:
+        chosen, others = ps3self.match_key(os.path.basename(iso), key_dir)
+        result.key_file = chosen or ""
+        if not chosen:
+            count = len(ps3self.key_files(key_dir))
+            result.blocked = (
+                f"kein Schlüssel für {os.path.basename(iso)} in {count} .dkey-Dateien"
+                if key_dir
+                else "kein Schlüsselordner eingestellt (Konfiguration → PS3-Schlüsselordner…)"
+            )
+            return result
+    value = ps3self.key_value(chosen)
+    if not value:
+        result.blocked = f"Schlüsseldatei unbrauchbar (kein Hex mit 32 Zeichen): {os.path.basename(chosen)}"
+        return result
+    result.key = value
+    if not os.path.isdir(out_dir):
+        result.blocked = f"Zielordner fehlt: {out_dir}"
+        return result
+    for existing in (output, result.part):
+        if os.path.exists(existing):
+            result.blocked = f"Ziel existiert schon: {os.path.basename(existing)}"
+            return result
+    try:
+        needed = int(os.path.getsize(iso) * MIN_FREE_FACTOR)
+        free = shutil.disk_usage(out_dir).free
+    except OSError as error:
+        result.blocked = f"Platz nicht prüfbar: {error}"
+        return result
+    if free < needed:
+        result.blocked = (
+            f"zu wenig Platz in {out_dir}: {free // (1024 ** 2)} MB frei, "
+            f"{needed // (1024 ** 2)} MB nötig"
+        )
+        return result
+    result.note = f"{os.path.basename(result.key_file)} → {os.path.basename(output)}"
+    return result
+
+
+def command(binary: str, job: DecryptPlan, threads: int = 0) -> list[str]:
+    """Aufrufzeile für PS3Dec (``-s`` beendet die Rückfrage am Ende)."""
+    if threads <= 0:
+        threads = max(2, min(8, (os.cpu_count() or 4)))
+    return [
+        binary,
+        job.source,
+        "--dk",
+        job.key,
+        "-o",
+        job.out_dir,
+        "-n",
+        job.out_stem,
+        "-s",
+        "-t",
+        str(threads),
+    ]
+
+
+def progress(job: DecryptPlan) -> float | None:
+    """Anteil aus der wachsenden ``.part``-Datei (0..1), ``None`` solange sie fehlt."""
+    try:
+        written = os.path.getsize(job.part)
+        total = os.path.getsize(job.source)
+    except OSError:
+        return None
+    if total <= 0:
+        return None
+    return max(0.0, min(1.0, written / total))
+
+
+def cleanup(job: DecryptPlan) -> None:
+    """Reste eines abgebrochenen Laufs entfernen (``.part``/``.resume``)."""
+    for path in (job.part, job.part.replace(PART_SUFFIX, RESUME_SUFFIX)):
+        try:
+            os.remove(path)
+        except OSError:
+            pass
+
+
+def verify(job: DecryptPlan) -> tuple[bool, str]:
+    """Ergebnis prüfen: Datei da, plausibel groß, keine Reste."""
+    if not os.path.isfile(job.output):
+        return False, f"keine Ausgabe: {os.path.basename(job.output)}"
+    try:
+        size = os.path.getsize(job.output)
+        source = os.path.getsize(job.source)
+    except OSError as error:
+        return False, f"Ausgabe nicht lesbar: {error}"
+    if size < source * 0.9:
+        return False, f"Ausgabe zu klein: {size} Byte statt ~{source} Byte"
+    # PS3Dec lässt nach erfolgreichem Lauf eine .resume-Datei liegen (für spätere Läufe);
+    # nur eine übrig gebliebene .part bedeutet, dass nicht fertig geschrieben wurde.
+    if os.path.exists(job.part):
+        return False, f"nicht fertig geschrieben: {os.path.basename(job.part)} liegt noch da"
+    return True, f"{os.path.basename(job.output)} · {size} Byte"

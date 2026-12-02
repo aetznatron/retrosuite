@@ -440,6 +440,30 @@ fetch_extract_xiso() {
     echo "extract-xiso selbst gebaut: $DATA/bin/extract-xiso"
 }
 
+fetch_ps3dec() {
+    # Rust-Release von Redrrx/ps3dec (MIT): ps3dec-x86_64-unknown-linux-gnu.tar.gz
+    # enthält ./ps3dec, ./LICENSE, ./README.md. Lizenz liegt danach neben dem Binary.
+    local tag url tmp
+    tag="$(curl -fsSL --max-time 30 https://api.github.com/repos/Redrrx/ps3dec/releases/latest 2>/dev/null \
+        | grep -oE '"tag_name":\s*"[^"]+"' | head -1 | cut -d'"' -f4)"
+    tag="${tag:-v3.0.0}"
+    url="https://github.com/Redrrx/ps3dec/releases/download/$tag/ps3dec-x86_64-unknown-linux-gnu.tar.gz"
+    tmp="$(mktemp -d)"
+    mkdir -p "$DATA/bin"
+    echo "lade ps3dec ($tag, Linux-Release) …"
+    if curl -fsSL --max-time 300 -o "$tmp/p.tar.gz" "$url" \
+        && tar xzf "$tmp/p.tar.gz" -C "$tmp" && [[ -x "$tmp/ps3dec" ]]; then
+        install -m 0755 "$tmp/ps3dec" "$DATA/bin/ps3dec"
+        install -m 0644 "$tmp/LICENSE" "$DATA/bin/ps3dec-LICENSE.txt" 2>/dev/null || true
+        rm -rf "$tmp"
+        "$DATA/bin/ps3dec" --version 2>&1 | head -1
+        return 0
+    fi
+    rm -rf "$tmp"
+    echo "ps3dec-Release nicht ladbar ($url)" >&2
+    return 1
+}
+
 if [[ "${1:-}" == "--tools" ]]; then
     mkdir -p "$DATA/bin"
     shift
@@ -466,6 +490,7 @@ if [[ "${1:-}" == "--tools" ]]; then
     if want ps3iso; then fetch_ps3iso || true; fi
     if want cdirip; then fetch_cdirip || true; fi
     if want 7z; then fetch_7zip || true; fi
+    if want ps3dec; then fetch_ps3dec || true; fi
     if want extract-xiso; then fetch_extract_xiso || true; fi
     echo "Werkzeuge liegen in $DATA/bin — Status prüfen mit: retrosuite --list-tools"
     exit 0

@@ -25,7 +25,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.dirname(HERE))
 
 import retrosuite  # noqa: E402
-from retrosuite.core import actions, detect, model, pipeline, ps3self, tools, verify  # noqa: E402
+from retrosuite.core import actions, detect, model, pipeline, ps3dec, ps3self, tools, verify  # noqa: E402
 from retrosuite.core.runner import Runner  # noqa: E402
 
 XGD1_PAD = 0x18300000
@@ -3685,6 +3685,66 @@ def main() -> int:
     print(
         "ps3-eboot ok: SELF/ELF/Müll unterschieden, ELF-Kopf gelesen, "
         "Region bevorzugt, ungültige .dkey abgelehnt, kein falscher Treffer"
+    )
+
+
+    # --- PS3 entschlüsseln: Vorprüfung, Aufrufzeile, Fortschritt ---------
+    dec_src = os.path.join(tmp, "Alpha Protocol [BLES00704].iso")
+    with open(dec_src, "wb") as handle:
+        handle.write(b"\0" * 4096)
+    dec_keys = os.path.join(tmp, "dkeys-alpha")
+    os.makedirs(dec_keys, exist_ok=True)
+    with open(os.path.join(dec_keys, "Alpha Protocol (Europe) (En).dkey"), "w") as handle:
+        handle.write("33" * 16 + "\n")
+    dec_out = os.path.join(tmp, "out-alpha")
+    os.makedirs(dec_out, exist_ok=True)
+    job = ps3dec.plan(dec_src, dec_keys, dec_out)
+    if not job.ok:
+        print(f"FAIL: Entschlüsselungsplan blockiert: {job.blocked}", file=sys.stderr)
+        return 1
+    if job.key != "33" * 16:
+        print(f"FAIL: Schlüssel nicht übernommen: {job.key[:4]}…", file=sys.stderr)
+        return 1
+    if not job.output.endswith("Alpha Protocol [BLES00704] (entschlüsselt).iso"):
+        print(f"FAIL: Zielname: {os.path.basename(job.output)}", file=sys.stderr)
+        return 1
+    cmd = ps3dec.command("/pfad/ps3dec", job, threads=2)
+    if cmd[0] != "/pfad/ps3dec" or cmd[1] != dec_src:
+        print(f"FAIL: Aufrufzeile: {cmd}", file=sys.stderr)
+        return 1
+    if cmd[cmd.index("--dk") + 1] != job.key or "-s" not in cmd or "-o" not in cmd or "-n" not in cmd:
+        print(f"FAIL: Aufrufzeile unvollständig: {cmd}", file=sys.stderr)
+        return 1
+    with open(job.part, "wb") as handle:
+        handle.write(b"\0" * 2048)
+    share = ps3dec.progress(job)
+    if share is None or not 0.4 <= share <= 0.6:
+        print(f"FAIL: Fortschritt aus .part: {share}", file=sys.stderr)
+        return 1
+    doppelt = ps3dec.plan(dec_src, dec_keys, dec_out)
+    if doppelt.ok:
+        print("FAIL: vorhandenes Ziel nicht erkannt", file=sys.stderr)
+        return 1
+    os.remove(job.part)
+    with open(job.output, "wb") as handle:
+        handle.write(b"\0" * 100)
+    ok_verify, text_verify = ps3dec.verify(job)
+    if ok_verify or "zu klein" not in text_verify:
+        print(f"FAIL: Prüfung akzeptiert zu kleine Ausgabe: {text_verify}", file=sys.stderr)
+        return 1
+    with open(job.output, "wb") as handle:
+        handle.write(b"\0" * 4096)
+    ok_verify, text_verify = ps3dec.verify(job)
+    if not ok_verify:
+        print(f"FAIL: Prüfung lehnt gültige Ausgabe ab: {text_verify}", file=sys.stderr)
+        return 1
+    ohne_key = ps3dec.plan(dec_src, dec_keys, dec_out, key_file=os.path.join(dec_keys, "fehlt.dkey"))
+    if ohne_key.ok and not ohne_key.blocked:
+        print("FAIL: fehlende Schlüsseldatei nicht erkannt", file=sys.stderr)
+        return 1
+    print(
+        "ps3-dec ok: Plan prüft Quelle/Schlüssel/Platz/Ziel, Aufrufzeile mit --dk und -s, "
+        "Fortschritt aus .part, Ausgabe zu klein erkannt"
     )
 
     shutil.rmtree(tmp, ignore_errors=True)

@@ -215,6 +215,18 @@ SPECS: tuple[ToolSpec, ...] = (
         install_hint="install.sh --tools 7z holt das offizielle 7-Zip-Binary (ohne root)",
         homepage="https://github.com/ip7z/7zip",
     ),
+    ToolSpec(
+        id="ps3dec",
+        source_label="GitHub · Redrrx/ps3dec",
+        install_id="ps3dec",
+        label="ps3dec",
+        purpose="PS3-ISO mit dem Disc-Key entschlüsseln (EBOOT wird ELF)",
+        binaries=("ps3dec",),
+        version_args=("--version",),
+        version_regex=r"ps3decrs\s+([0-9][0-9.]*)",
+        install_hint="install.sh --tools ps3dec holt das Release-Binary (MIT)",
+        homepage="https://github.com/Redrrx/ps3dec",
+    ),
 )
 
 SPEC_BY_ID = {spec.id: spec for spec in SPECS}
