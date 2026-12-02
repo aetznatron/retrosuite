@@ -1106,12 +1106,16 @@ class MainWindow(QMainWindow):
         )
 
     def _clear_targets(self) -> None:
-        """Leert beide Reiter; Prüfsummen- und DAT-Zeile bleiben im Extras-Reiter stehen."""
+        """Leert beide Reiter; Prüfsummen-, DAT- und PS3-Zeile bleiben im Extras-Reiter."""
+        dauerhaft = [self.checksum_row, self.dat_row]
+        ps3_row = getattr(self, "ps3_row", None)
+        if ps3_row is not None:
+            dauerhaft.append(ps3_row)
         for layout in (self.target_layout, self.tools_layout):
             while layout.count():
                 item = layout.takeAt(0)
                 widget = item.widget()
-                if widget is not None and widget in (self.checksum_row, self.dat_row):
+                if widget is not None and widget in dauerhaft:
                     continue
                 if widget:
                     # Aus dem Layout entfernen macht ein Widget nicht unsichtbar: ohne hide()
@@ -1119,10 +1123,12 @@ class MainWindow(QMainWindow):
                     # deleteLater ausführt (im Test/screenshot sichtbar, live ein Zucken).
                     widget.hide()
                     widget.deleteLater()
-        # Die beiden Zeilen zuerst, die Streckung ganz zum Schluss — vorne würde sie
+        # Die festen Zeilen zuerst, die Streckung ganz zum Schluss — vorne würde sie
         # die Karten nach unten schieben.
         self.tools_layout.addWidget(self.checksum_row)
         self.tools_layout.addWidget(self.dat_row)
+        if ps3_row is not None:
+            self.tools_layout.addWidget(ps3_row)
         self.tools_layout.addStretch(1)
         self.target_layout.addStretch(1)
         self.cards = []
@@ -1166,12 +1172,17 @@ class MainWindow(QMainWindow):
         self.btn_inspect.setEnabled(bool(self.current_set))
         self.btn_cue.setEnabled(bool(self.current_set) and self.current_set.kind in cueedit.CUE_KINDS)
         self.btn_checksum.setEnabled(self.current_set is not None)
-        if getattr(self, "btn_ps3", None) is not None:
-            ist_ps3 = bool(self.current_set) and self.current_set.platform == "ps3"
-            self.btn_ps3.setEnabled(ist_ps3)
-            zeile = getattr(self, "ps3_row", None)
-            if zeile is not None:
-                zeile.setVisible(ist_ps3)
+        self._sync_ps3_row()
+
+    def _sync_ps3_row(self) -> None:
+        """PS3-Zeile nur zeigen, wenn ein Satz der Plattform ps3 gewählt ist."""
+        zeile = getattr(self, "ps3_row", None)
+        knopf = getattr(self, "btn_ps3", None)
+        if zeile is None or knopf is None:
+            return
+        ist_ps3 = bool(getattr(self, "current_set", None)) and self.current_set.platform == "ps3"
+        knopf.setEnabled(ist_ps3)
+        zeile.setVisible(ist_ps3)
 
     def _build_targets(self) -> None:
         self._clear_targets()
@@ -1231,6 +1242,7 @@ class MainWindow(QMainWindow):
             label.setWordWrap(True)
             self._insert_before_stretch(layout, label)
         self._reload_profiles()
+        self._sync_ps3_row()
 
     @staticmethod
     def _rom_state(media_set) -> str | None:

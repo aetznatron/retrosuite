@@ -835,6 +835,14 @@ def main() -> int:
     if position < 0:
         print("FAIL: Prüfsummen-Zeile fehlt im Extras-Reiter", file=sys.stderr)
         return 1
+    # Die PS3-Zeile muss nach jedem Neuaufbau im Layout bleiben (sie wird nur
+    # versteckt, nicht aus dem Layout genommen — sonst erscheint sie nie wieder).
+    if window.tools_layout.indexOf(window.ps3_row) < 0:
+        print("FAIL: PS3-Zeile wurde aus dem Extras-Reiter entfernt", file=sys.stderr)
+        return 1
+    if window.ps3_row.isVisible():
+        print("FAIL: PS3-Zeile steht bei einem Nicht-PS3-Satz auf sichtbar", file=sys.stderr)
+        return 1
     cards_before = [
         window.tools_layout.itemAt(i).widget()
         for i in range(position)
