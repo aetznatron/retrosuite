@@ -85,6 +85,32 @@ jobs:
           sudo apt-get install -y -qq xvfb libegl1 libgl1 libxkbcommon-x11-0 \
             libxcb-icccm4 libxcb-keysyms1 libxcb-shape0 libxcb-xkb1
 
+      # Konservativ verschlanken: raus, was die App nie importiert (nur QtCore/QtGui/QtWidgets).
+      # QML/Quick, Qt-Uebersetzungen und die Qt-Entwicklungswerkzeuge. pip, Netz, SQL,
+      # Drucken, Wayland-Client und die stdlib bleiben unangetastet.
+      - name: Bundle verschlanken (konservativ)
+        run: |
+          set -e
+          QT="AppDir/usr/python/lib/python3.12/site-packages/PySide6/Qt"
+          SP="AppDir/usr/python/lib/python3.12/site-packages/PySide6"
+          BEFORE=$(du -sm AppDir | cut -f1)
+          rm -rf "$QT/qml" "$QT/plugins/qmltooling" "$QT/translations" "$QT/plugins/designer"
+          rm -f "$QT"/lib/libQt6Qml* "$QT"/lib/libQt6Quick* "$QT"/lib/libQt6Lottie*
+          rm -f "$QT"/lib/libQt6Designer* "$QT"/lib/libQt6Help* "$QT"/lib/libQt6UiTools*
+          rm -rf "$SP"/assistant "$SP"/designer "$SP"/linguist "$SP"/lupdate "$SP"/lrelease \
+                 "$SP"/qmlls "$SP"/qmlformat
+          # Klammer: Qt-Bibliotheken, deren Abhaengigkeiten jetzt fehlen, koennten nie laden
+          export LD_LIBRARY_PATH="$PWD/AppDir/usr/lib:$PWD/AppDir/usr/python/lib:$PWD/$QT/lib"
+          for i in 1 2 3; do
+            n=0
+            while IFS= read -r so; do
+              if ldd "$so" 2>/dev/null | grep -q "not found"; then rm -f "$so"; n=$((n+1)); fi
+            done < <(find "$QT/lib" -name "*.so*" -type f)
+            echo "Klammer-Runde $i: $n Bibliothek(en) ohne aufloesbare Abhaengigkeit entfernt"
+            [ "$n" = 0 ] && break
+          done
+          echo "AppDir: ${BEFORE} MB -> $(du -sm AppDir | cut -f1) MB"
+
       # Beweis statt Annahme: was die App wirklich lädt, muss sich im Bundle auflösen.
       # Optionale Qt-Plugins (Postgres/MySQL/WebEngine/PDF/QML) bleiben außen vor — ihre
       # Abhängigkeiten liefert PySide6-Essentials nicht mit, geladen werden sie nie.
@@ -119,10 +145,15 @@ jobs:
           # Version immer aus dem Paket — bei Branch-Builds wäre GITHUB_REF_NAME "main"
           VERSION="$(python3 -c 'import re;print(re.search(r"__version__ = \"([^\"]+)\"", open("retrosuite/__init__.py").read()).group(1))')"
           ARCH=x86_64 ./appimagetool --appimage-extract-and-run AppDir "RetroSuite-$VERSION-x86_64.AppImage"
+          ls -la "RetroSuite-$VERSION-x86_64.AppImage"
           # Der Versionsaufruf beendet sich vor QApplication — er beweist nur Python, nicht Qt.
           GOT="$(QT_QPA_PLATFORM=offscreen ./RetroSuite-$VERSION-x86_64.AppImage --version)"
           echo "AppImage meldet: $GOT"
           [ "$GOT" = "Retro Suite $VERSION" ] || { echo "::error::Version aus dem AppImage weicht ab"; exit 1; }
+          # Kopfloser Pfad ohne Qt: das Werkzeugregister muss aus dem Bundle heraus laufen
+          TOOLS="$(QT_QPA_PLATFORM=offscreen ./RetroSuite-$VERSION-x86_64.AppImage --list-tools)"
+          printf '%s\n' "$TOOLS" | head -5
+          [ -n "$TOOLS" ] || { echo "::error::--list-tools liefert nichts"; exit 1; }
 
       # Echter GUI-Start unter X: lädt AppRun, gebündeltes Python, Qt und das xcb-Plugin.
       - name: GUI-Start mit xcb prüfen

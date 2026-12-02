@@ -1,5 +1,5 @@
 """Retro Suite — universal disc image studio (core, toolkit independent)."""
 
-__version__ = "0.9.3a"
+__version__ = "0.9.3b"
 APP_NAME = "Retro Suite"
 APP_ID = "de.aetznatron.RetroSuite"

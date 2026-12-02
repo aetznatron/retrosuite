@@ -64,8 +64,8 @@ content via the tool that wrote it. Existing files are kept as `.old` until you 
 **AppImage** — no install, no root:
 
 ```sh
-chmod +x RetroSuite-0.9.3a-x86_64.AppImage
-./RetroSuite-0.9.3a-x86_64.AppImage
+chmod +x RetroSuite-0.9.3b-x86_64.AppImage
+./RetroSuite-0.9.3b-x86_64.AppImage
 ```
 
 The AppImage carries its own Python, Qt and the X libraries Qt needs (`libxcb-cursor0` is not
