@@ -50,6 +50,22 @@ def output_stem(iso: str) -> str:
     return stem + OUTPUT_SUFFIX
 
 
+def looks_encrypted(iso: str) -> tuple[bool, str]:
+    """Ist das ISO auf Datenträgerebene verschlüsselt?
+
+    Unterscheidung, an echten Images gemessen: bei einem verschlüsselten ISO ist der
+    ISO9660-Baum noch lesbar (die Metadaten liegen in unverschlüsselten Regionen), aber
+    ``EBOOT.BIN`` beginnt nicht mit ``SCE\\0`` und nicht mit ``\\x7fELF`` — es ist
+    Ciphertext. Die Spieldaten solcher Images haben Entropie ≈ 7,98 Bit/Byte.
+    """
+    info, text = ps3self.probe_image(iso)
+    if info is None:
+        return False, text
+    if info.kind in ("cipher", "unbekannt"):
+        return True, "EBOOT.BIN ist Ciphertext — ISO ist verschlüsselt"
+    return False, f"EBOOT.BIN ist lesbar ({info.encrypted_label}) — ISO ist bereits offen"
+
+
 def plan(iso: str, key_dir: str, out_dir: str, key_file: str | None = None) -> DecryptPlan:
     """Vorprüfung: Quelle, Schlüssel, Zielordner, Platz. Schreibt nichts."""
     out_dir = out_dir or os.path.dirname(iso) or "."

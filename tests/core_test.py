@@ -3654,7 +3654,15 @@ def main() -> int:
         return 1
     muell = ps3self.parse_self(b"\x00" * 4096, "EBOOT.BIN", 4096)
     if muell.kind != "unbekannt":
-        print(f"FAIL: Müll als EBOOT erkannt: {muell.kind}", file=sys.stderr)
+        print(f"FAIL: Nullen als EBOOT erkannt: {muell.kind}", file=sys.stderr)
+        return 1
+    # Ciphertext (verschlüsseltes ISO) muss als solcher erkannt werden
+    import random as _random
+    _random.seed(3)
+    cipher = bytes(_random.randrange(256) for _ in range(4096))
+    cipher_info = ps3self.parse_self(cipher, "EBOOT.BIN", 4096)
+    if cipher_info.kind != "cipher" or not cipher_info.encrypted:
+        print(f"FAIL: Ciphertext nicht erkannt: {cipher_info.kind}", file=sys.stderr)
         return 1
 
     schluessel = os.path.join(tmp, "dkeys")

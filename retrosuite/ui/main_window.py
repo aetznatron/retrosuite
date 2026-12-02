@@ -998,6 +998,12 @@ class MainWindow(QMainWindow):
             self._append_log("ps3dec fehlt: Konfiguration → Werkzeugstatus → Installieren")
             return
         key_dir = str(self.config.get("key_dir") or "")
+        self.status_label.setText(f"Prüfe {os.path.basename(iso)} …")
+        encrypted, why = ps3dec.looks_encrypted(iso)
+        if not encrypted:
+            self.status_label.setText(f"Nichts zu entschlüsseln: {why}")
+            self._append_log(f"{os.path.basename(iso)}: {why}")
+            return
         start = str(self.config.get("ps3_out_dir") or os.path.dirname(iso) or "")
         out_dir = QFileDialog.getExistingDirectory(
             self, "Zielordner für das entschlüsselte ISO", start

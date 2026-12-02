@@ -35,7 +35,7 @@ class EbootInfo:
 
     path: str = ""
     size: int = 0
-    kind: str = "unbekannt"  # self | elf | unbekannt
+    kind: str = "unbekannt"  # self | elf | cipher | unbekannt
     version: int = 0
     flags: int = 0
     elf_class: int = 0
@@ -50,6 +50,8 @@ class EbootInfo:
             return "verschlüsselt (SELF)"
         if self.kind == "elf":
             return "bereits entschlüsselt (ELF)"
+        if self.kind == "cipher":
+            return "verschlüsselt (Ciphertext)"
         return "unbekannt"
 
 
@@ -74,7 +76,14 @@ def parse_self(block: bytes, path: str = "", size: int = 0) -> EbootInfo:
         info.note = "ELF-Kopf direkt am Dateianfang"
         return info
     if magic != SELF_MAGIC:
-        info.note = "kein SELF- und kein ELF-Kopf"
+        if not any(block[:32]):
+            info.note = "kein SELF-/ELF-Kopf (Datei beginnt mit Nullen)"
+            return info
+        # Bei einem verschlüsselten Image liegt hier Ciphertext: der ISO9660-Baum ist
+        # lesbar, der Dateiinhalt nicht. Das ist der Fall, den PS3Dec auflöst.
+        info.kind = "cipher"
+        info.encrypted = True
+        info.note = "kein SELF-/ELF-Kopf — Ciphertext, ISO ist verschlüsselt"
         return info
 
     info.kind = "self"
