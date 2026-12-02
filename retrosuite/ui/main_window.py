@@ -913,7 +913,11 @@ class MainWindow(QMainWindow):
         return row
 
     def _build_ps3_row(self) -> QWidget:
-        """PS3-EBOOT-Zeile: verschlüsseltes SELF erkennen, Schlüsselordner zeigen."""
+        """PS3-EBOOT-Zeile — nur sichtbar, solange ein PS3-Image ausgewählt ist.
+
+        Der Schlüsselordner steht in der Konfiguration („PS3-Schlüsselordner…"),
+        nicht in der Zeile.
+        """
         row = QWidget()
         layout = QHBoxLayout(row)
         layout.setContentsMargins(10, 0, 10, 6)
@@ -927,33 +931,9 @@ class MainWindow(QMainWindow):
         self.btn_ps3.clicked.connect(self.check_ps3_eboot)
         self.btn_ps3.setEnabled(False)
         layout.addWidget(self.btn_ps3)
-        self.btn_ps3_keys = QPushButton("Schlüsselordner…")
-        self.btn_ps3_keys.setToolTip(
-            "Ordner mit den .dkey-Dateien wählen — die Schlüssel bleiben, wo sie sind, "
-            "das Programm liest sie nur"
-        )
-        self.btn_ps3_keys.clicked.connect(self.choose_key_dir)
-        layout.addWidget(self.btn_ps3_keys)
-        self.ps3_key_label = QLabel()
-        self.ps3_key_label.setTextInteractionFlags(Qt.TextSelectableByMouse)
-        layout.addWidget(self.ps3_key_label)
         layout.addStretch(1)
-        self._update_key_label()
+        row.setVisible(False)
         return row
-
-    def _update_key_label(self) -> None:
-        folder = str(self.config.get("key_dir") or "")
-        label = getattr(self, "ps3_key_label", None)
-        if label is None:
-            return
-        if not folder:
-            label.setText(tr("kein Schlüsselordner eingestellt"))
-            label.setToolTip("")
-            return
-        parts = [part for part in folder.rstrip("/").split("/") if part]
-        short = "/".join(parts[-2:]) if len(parts) >= 2 else folder
-        label.setText(f"{tr('Schlüssel')}: …/{short}")
-        label.setToolTip(folder)
 
     def choose_key_dir(self) -> None:
         start = str(self.config.get("key_dir") or self.config.get("last_dir") or "")
@@ -962,7 +942,6 @@ class MainWindow(QMainWindow):
             return
         self.config["key_dir"] = folder
         self._save_config()
-        self._update_key_label()
         count = len(ps3self.key_files(folder))
         self.status_label.setText(f"Schlüsselordner gesetzt: {count} .dkey-Dateien")
         self._append_log(f"Schlüsselordner: {folder} ({count} .dkey-Dateien)")
@@ -1153,6 +1132,9 @@ class MainWindow(QMainWindow):
             self.btn_checksum.setEnabled(False)
         if getattr(self, "btn_ps3", None) is not None:
             self.btn_ps3.setEnabled(False)
+            zeile = getattr(self, "ps3_row", None)
+            if zeile is not None:
+                zeile.setVisible(False)
         if getattr(self, "btn_dat_check", None) is not None:
             self.btn_dat_check.setEnabled(bool(getattr(self, "dat_current", None)))
         self._reload_profiles()
@@ -1185,7 +1167,11 @@ class MainWindow(QMainWindow):
         self.btn_cue.setEnabled(bool(self.current_set) and self.current_set.kind in cueedit.CUE_KINDS)
         self.btn_checksum.setEnabled(self.current_set is not None)
         if getattr(self, "btn_ps3", None) is not None:
-            self.btn_ps3.setEnabled(bool(self.current_set) and self.current_set.platform == "ps3")
+            ist_ps3 = bool(self.current_set) and self.current_set.platform == "ps3"
+            self.btn_ps3.setEnabled(ist_ps3)
+            zeile = getattr(self, "ps3_row", None)
+            if zeile is not None:
+                zeile.setVisible(ist_ps3)
 
     def _build_targets(self) -> None:
         self._clear_targets()
