@@ -815,6 +815,44 @@ def main() -> int:
         return 1
     print(f"ui verlauf ok: {window.status_label.text()}")
 
+    # ---------------------------------------------------------------
+    # PS3-Satz: Zeile sichtbar, BEIDE Knöpfe aktiv (der Entschlüsseln-Knopf
+    # blieb in 0.9.45 dauerhaft grau, weil ihn niemand freischaltete).
+    # ---------------------------------------------------------------
+    ps3_src = os.path.join(tmp, "ps3-src")
+    os.makedirs(os.path.join(ps3_src, "PS3_GAME", "USRDIR"), exist_ok=True)
+    with open(os.path.join(ps3_src, "PS3_DISC.SFB"), "wb") as handle:
+        handle.write(b"SFB" + b"\0" * 64)
+    with open(os.path.join(ps3_src, "PS3_GAME", "PARAM.SFO"), "wb") as handle:
+        handle.write(b"\0PSF" + b"\0" * 60)
+    with open(os.path.join(ps3_src, "PS3_GAME", "USRDIR", "EBOOT.BIN"), "wb") as handle:
+        handle.write(b"SCE\0" + b"\0" * 4092)
+    ps3_iso = os.path.join(tmp, "PS3 Probe.iso")
+    subprocess.run(
+        [registry.path("genisoimage"), "-quiet", "-o", ps3_iso, "-V", "PS3PROBE",
+         "-iso-level", "3", ps3_src],
+        check=True,
+    )
+    window.add_paths([ps3_iso])
+    pump(app)
+    ps3_set = [item for item in window.sets.values() if item.primary == ps3_iso][-1]
+    select_set(window, ps3_set.uid)
+    pump(app)
+    if ps3_set.platform != "ps3":
+        print(f"FAIL: PS3-Fixture erkannt als {ps3_set.platform!r}", file=sys.stderr)
+        return 1
+    if window.ps3_row.isHidden():
+        print("FAIL: PS3-Zeile bleibt bei gewähltem PS3-Satz versteckt", file=sys.stderr)
+        return 1
+    if not window.btn_ps3.isEnabled() or not window.btn_ps3_dec.isEnabled():
+        print(
+            f"FAIL: PS3-Knöpfe nicht aktiv (Prüfen {window.btn_ps3.isEnabled()}, "
+            f"Entschlüsseln {window.btn_ps3_dec.isEnabled()})",
+            file=sys.stderr,
+        )
+        return 1
+    print("ui ps3 ok: Zeile sichtbar nur bei PS3, beide Knöpfe aktiv")
+
     # ---- Prüfsumme anzeigen: ohne Umbau, als Textdokument --------------
     window.add_paths([cue_path])
     pump(app)
@@ -840,8 +878,10 @@ def main() -> int:
     if window.tools_layout.indexOf(window.ps3_row) < 0:
         print("FAIL: PS3-Zeile wurde aus dem Extras-Reiter entfernt", file=sys.stderr)
         return 1
-    if window.ps3_row.isVisible():
-        print("FAIL: PS3-Zeile steht bei einem Nicht-PS3-Satz auf sichtbar", file=sys.stderr)
+    # isHidden() statt isVisible(): der Extras-Reiter ist im Test nicht aktiv, also
+    # meldet isVisible() für jedes Kind False — geprüft wird die Absicht des Codes.
+    if not window.ps3_row.isHidden():
+        print("FAIL: PS3-Zeile steht bei einem Nicht-PS3-Satz nicht auf versteckt", file=sys.stderr)
         return 1
     cards_before = [
         window.tools_layout.itemAt(i).widget()

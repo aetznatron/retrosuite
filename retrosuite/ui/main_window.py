@@ -1283,10 +1283,13 @@ class MainWindow(QMainWindow):
         """PS3-Zeile nur zeigen, wenn ein Satz der Plattform ps3 gewählt ist."""
         zeile = getattr(self, "ps3_row", None)
         knopf = getattr(self, "btn_ps3", None)
+        entschluesseln = getattr(self, "btn_ps3_dec", None)
         if zeile is None or knopf is None:
             return
         ist_ps3 = bool(getattr(self, "current_set", None)) and self.current_set.platform == "ps3"
         knopf.setEnabled(ist_ps3)
+        if entschluesseln is not None:
+            entschluesseln.setEnabled(ist_ps3)
         zeile.setVisible(ist_ps3)
 
     def _build_targets(self) -> None:
