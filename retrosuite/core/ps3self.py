@@ -118,6 +118,24 @@ def read_eboot(read, extent: int = 0, size: int = 0, path: str = "") -> EbootInf
     return parse_self(block, path=path, size=size)
 
 
+def read_sfo_title(read, extent: int, size: int) -> str | None:
+    """Titel aus ``PS3_GAME/PARAM.SFO`` (gleiches Format wie im PBP)."""
+    from . import pbp
+
+    if size <= 0 or size > 0x10000:
+        return None
+    try:
+        blocks = (size + SECTOR - 1) // SECTOR
+        data = read(extent, blocks)[:size]
+        entries = pbp._sfo_entries(data)
+    except (OSError, ValueError, struct.error):
+        return None
+    for entry in entries:
+        if entry["key"] == "TITLE":
+            return str(entry["value"])
+    return None
+
+
 def probe_image(path: str, key_dir: str = "") -> tuple[EbootInfo | None, str]:
     """EBOOT eines PS3-Images prüfen, ohne etwas zu entpacken.
 
@@ -132,18 +150,29 @@ def probe_image(path: str, key_dir: str = "") -> tuple[EbootInfo | None, str]:
         return None, f"{os.path.basename(path)}: nicht lesbar ({error})"
     if not entries:
         return None, f"{os.path.basename(path)}: kein ISO9660-Verzeichnis gefunden"
+    eboot = sfo = None
     for entry_path, is_dir, extent, size in entries:
         # ISO9660 hängt ";1" an den Dateinamen — beim Vergleich abschneiden
-        bare = entry_path.split(";", 1)[0]
-        if is_dir or not bare.upper().endswith(EBOOT_NAME):
+        bare = entry_path.split(";", 1)[0].upper()
+        if is_dir:
             continue
-        info = read_eboot(read, extent, size, entry_path)
-        key_file, others = match_key(os.path.basename(path), key_dir)
-        text = describe(info, key_file, key_count=len(key_files(key_dir)))
-        if others:
-            text += f" · weitere Kandidaten: {len(others)}"
-        return info, text
-    return None, f"{os.path.basename(path)}: kein {EBOOT_NAME} im Verzeichnisbaum"
+        if eboot is None and bare.endswith(EBOOT_NAME):
+            eboot = (entry_path, extent, size)
+        elif sfo is None and bare.endswith("PARAM.SFO"):
+            sfo = (entry_path, extent, size)
+    if eboot is None:
+        return None, f"{os.path.basename(path)}: kein {EBOOT_NAME} im Verzeichnisbaum"
+    info = read_eboot(read, eboot[1], eboot[2], eboot[0])
+    # Der Titel aus PARAM.SFO ist die bessere Grundlage für die Schlüsselsuche:
+    # Dateinamen sind gekürzt ("ArcaniA"), der SFO-Titel nicht.
+    title = read_sfo_title(read, sfo[1], sfo[2]) if sfo else None
+    key_file, others = match_key(title or os.path.basename(path), key_dir)
+    text = describe(info, key_file, key_count=len(key_files(key_dir)))
+    if title and key_title(title) != key_title(path):
+        text += f" · Titel laut PARAM.SFO: {title}"
+    if others:
+        text += f" · weitere Kandidaten: {len(others)}"
+    return info, text
 
 
 def describe(info: EbootInfo, key_file: str | None = None, key_count: int = 0) -> str:
