@@ -3755,6 +3755,42 @@ def main() -> int:
         "Fortschritt aus .part, Ausgabe zu klein erkannt"
     )
 
+
+    # --- Erkennung: Wurzelverzeichnis jenseits der ersten 32 Sektoren -----
+    # Regression: der Wurzelvergleich lief gegen 512 Sektoren, obwohl nur 32 gelesen
+    # werden; der Ausschnitt war dann leer und verschlüsselte PS3-Images blieben "—".
+    def _dir_entry(name: str, lba: int, size: int) -> bytes:
+        record = bytearray(48)
+        record[0] = 48
+        record[2:6] = lba.to_bytes(4, "little")
+        record[10:14] = size.to_bytes(4, "little")
+        record[32] = len(name)
+        record[33:33 + len(name)] = name.encode("ascii")
+        return bytes(record)
+
+    pvd = bytearray(2048)
+    pvd[0] = 1
+    pvd[1:6] = b"CD001"
+    pvd[156:190] = _dir_entry("\x00", 100, 2048)[:34]
+    ps3_root = bytearray(2048)
+    ps3_root[0:48] = _dir_entry("PS3_GAME", 101, 2048)
+    ps3_root[48:96] = _dir_entry("PS3_DISC.SFB", 102, 1536)
+
+    def fake_read(lba: int, count: int) -> bytes:
+        if lba == 0:
+            head = bytearray(32 * 2048)
+            head[16 * 2048:17 * 2048] = pvd
+            return bytes(head)
+        if lba == 100:
+            return bytes(ps3_root)
+        return b"\0" * (count * 2048)
+
+    deep = detect.iso_disc_info("/tmp/gibt-es-nicht.iso", reader=fake_read)
+    if not deep or deep.get("platform") != "ps3":
+        print(f"FAIL: PS3 im Wurzelverzeichnis nicht erkannt: {deep}", file=sys.stderr)
+        return 1
+    print("erkennung ok: PS3 auch erkannt, wenn das Wurzelverzeichnis hinter Sektor 32 liegt")
+
     shutil.rmtree(tmp, ignore_errors=True)
 
     if pruefe_kein_konsolenfenster():

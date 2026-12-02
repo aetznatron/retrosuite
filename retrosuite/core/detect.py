@@ -72,7 +72,7 @@ CHD_CD_TAGS = (b"CHTR", b"CHCD", b"CHT2", b"CHGT", b"CHS2")
 
 _DISC_CACHE: dict[str, dict | None] = {}
 _DISC_CACHE_LOADED = False
-CACHE_VERSION = 17  # bump when the probing logic changes
+CACHE_VERSION = 18  # bump when the probing logic changes
 
 PS1_BOOT = "BOOT ="
 PS2_BOOT = "BOOT2"
@@ -213,15 +213,24 @@ def _iso_disc_info(path: str, chd: bool = False, dvd: bool = False, reader=None)
         lba = int.from_bytes(root[2:6], "little")
         size = int.from_bytes(root[10:14], "little")
         sectors = max(1, (size + 2047) // 2048)
-        if lba + sectors <= 512:
+        # ``head`` enthält nur die ersten 32 Sektoren (64 KB) — der Vergleich lief früher
+        # gegen 512 und lieferte dann einen leeren Ausschnitt, sodass die Wurzel still
+        # unlesbar blieb (verschlüsselte PS3-Images wurden so nicht erkannt).
+        head_sectors = max(1, len(head) // 2048)
+        if lba + sectors <= head_sectors:
             listing = head[lba * 2048 : (lba + sectors) * 2048]
         else:
             listing = read(lba, sectors)
         records = list(_dir_records(listing))
         names = [_strip_version(name).upper() for name, _lba, _size in records]
+        # PS3 auch über den Wurzelbaum erkennen: bei verschlüsselten Images liegt in den
+        # ersten 32 Sektoren kein Marker, der Baum (PS3_GAME, PS3_DISC.SFB) ist aber lesbar.
+        if "platform" not in info and ("PS3_GAME" in names or "PS3_DISC.SFB" in names):
+            info["platform"] = "ps3"
+            info["marker"] = "PS3_GAME im Wurzelverzeichnis"
         for name, entry_lba, entry_size in records:
             if name.upper().startswith("SYSTEM.CNF"):
-                if entry_lba + 1 <= 512:
+                if entry_lba + 1 <= head_sectors:
                     payload = head[entry_lba * 2048 : entry_lba * 2048 + entry_size]
                 else:
                     payload = read(entry_lba, max(1, (entry_size + 2047) // 2048))[:entry_size]
