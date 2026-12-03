@@ -410,6 +410,9 @@ class Step:
     # Fortschritt ohne Werkzeugausgabe: wachsende Zieldatei und/oder gelesene Quelle
     watch_path: str = ""
     watch_bytes: int = 0
+    # Zweite Quelle: manche Werkzeuge schreiben (je nach Plattform) direkt in die
+    # Zieldatei statt in eine .part-Datei — dann wächst eben diese.
+    watch_alt: str = ""
     watch_read: str = ""
     # Werkzeuge, die ihre Ziele interaktiv abfragen (makeps3iso, extractps3iso)
     input_text: str = ""
@@ -431,6 +434,7 @@ class Plan:
     staging: str = ""  # Zwischendatei auf lokalem Datenträger
     playlist: list = field(default_factory=list)  # Dateien in Reihenfolge (nur Playlist-Ziel)
     cleanup: list[str] = field(default_factory=list)  # Zwischendateien, die danach weg müssen
+    tidy: list[str] = field(default_factory=list)  # nur nach Erfolg entfernen (z. B. .resume)
     dry: bool = False  # Trockenlauf: prüfen, aber nichts anlegen
     # Prüfsumme des Ergebnisses, wenn sie angefordert wurde (für Journal/Verlauf)
     checksum_algorithm: str = ""

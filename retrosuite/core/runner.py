@@ -171,7 +171,7 @@ class Runner:
                         break
 
             job.duration = time.time() - (job.started or time.time())
-            self._cleanup(job)
+            self._cleanup(job, success)
             if self._stop.is_set() and not success:
                 job.status = STATUS_CANCELLED
                 self.events.put(("job", job, "cancelled"))
@@ -207,11 +207,14 @@ class Runner:
         dolphin-tool das Image einmal sequenziell durchliest.
         """
         fraction = 0.0
-        if step.watch_path and step.watch_bytes:
-            try:
-                fraction = os.path.getsize(step.watch_path) / step.watch_bytes
-            except OSError:
-                fraction = 0.0
+        if step.watch_bytes:
+            for kandidat in (step.watch_path, getattr(step, "watch_alt", "")):
+                if not kandidat:
+                    continue
+                try:
+                    fraction = max(fraction, os.path.getsize(kandidat) / step.watch_bytes)
+                except OSError:
+                    continue
         if read_total:
             try:
                 with open(f"/proc/{pid}/io", encoding="utf-8") as handle:
@@ -235,8 +238,21 @@ class Runner:
         except Exception:  # noqa: BLE001 - Journal ist Beiwerk, nie Grund zum Abbruch
             pass
 
-    def _cleanup(self, job: Job) -> None:
-        """Zwischendateien einer Kette entfernen — nach Erfolg, Fehler und Abbruch."""
+    def _cleanup(self, job: Job, success: bool = False) -> None:
+        """Zwischendateien einer Kette entfernen — nach Erfolg, Fehler und Abbruch.
+
+        ``plan.tidy`` wird nur nach Erfolg gelöscht: die .resume-Datei von PS3Dec
+        wäre nach einem Abbruch die Grundlage zum Fortsetzen.
+        """
+        if success:
+            for path in job.plan.tidy:
+                try:
+                    os.unlink(path)
+                    self.events.put(
+                        ("line", job, f"  aufgeräumt: {os.path.basename(path)}")
+                    )
+                except OSError:
+                    continue
         for path in job.plan.cleanup:
             try:
                 stat = os.stat(path)
@@ -366,7 +382,9 @@ class Runner:
                 watch_total = os.path.getsize(step.watch_read)
             except OSError:
                 watch_total = 0
-        watching = bool(watch_total or (step.watch_path and step.watch_bytes))
+        watching = bool(
+            watch_total or (step.watch_bytes and (step.watch_path or getattr(step, "watch_alt", "")))
+        )
         last_tick = 0.0
         while True:
             if watching:

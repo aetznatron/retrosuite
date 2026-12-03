@@ -1577,12 +1577,17 @@ def _plan_steps(media_set, target: Target, options: dict, registry) -> Plan:
                 "run",
                 ps3dec.command(binary, job),
                 cwd=out_dir,
-                # PS3Dec schreibt keine Prozente: die wachsende .part-Datei ist der Fortschritt
+                # PS3Dec schreibt keine Prozente: die wachsende Datei ist der Fortschritt.
+                # Die Rust-Fassung schreibt .part und benennt am Ende um, die
+                # .NET-Fassung (Windows) schreibt direkt in die Zieldatei.
                 watch_path=job.part,
+                watch_alt=job.output,
                 watch_bytes=os.path.getsize(primary),
             ),
             Step("Ergebnis prüfen", "verify", verify="ps3_decrypt"),
         ]
+        # Nach erfolgreichem Lauf bleibt nur die .resume-Datei von PS3Dec liegen
+        result.tidy = [job.output + ps3dec.RESUME_SUFFIX]
 
     elif target.id == "ps3_iso_folder":
         out_base = (options.get("out_dir") or "").strip() or os.path.dirname(primary)

@@ -3822,6 +3822,28 @@ def main() -> int:
         if not lauf or "--dk" not in lauf[0].argv or "-s" not in lauf[0].argv:
             print(f"FAIL: Aufrufzeile: {lauf[0].argv if lauf else 'kein Lauf'}", file=sys.stderr)
             return 1
+        if getattr(lauf[0], "watch_alt", "") != zw_plan.output:
+            print(f"FAIL: watch_alt fehlt: {getattr(lauf[0], 'watch_alt', None)}", file=sys.stderr)
+            return 1
+        if zw_plan.tidy != [zw_plan.output + ".resume"]:
+            print(f"FAIL: tidy falsch: {zw_plan.tidy}", file=sys.stderr)
+            return 1
+        # .resume bleibt nach einem Fehlschlag liegen, nach Erfolg wird sie entfernt
+        resume = zw_plan.output + ".resume"
+        open(resume, "wb").write(b"x" * 32)
+        import importlib
+        import queue as queue_module
+
+        runner_modul = importlib.import_module("retrosuite.core.runner")
+        probelauf = runner_modul.Runner(registry, [], queue_module.Queue())
+        probelauf._cleanup(model.Job(zw_plan), False)
+        if not os.path.exists(resume):
+            print("FAIL: .resume nach Fehlschlag gelöscht", file=sys.stderr)
+            return 1
+        probelauf._cleanup(model.Job(zw_plan), True)
+        if os.path.exists(resume):
+            print("FAIL: .resume nach Erfolg nicht gelöscht", file=sys.stderr)
+            return 1
         if not lauf[0].watch_path.endswith(".part") or lauf[0].watch_bytes != 4096:
             print(
                 f"FAIL: Fortschritt nicht an der .part-Datei: {lauf[0].watch_path} / "
