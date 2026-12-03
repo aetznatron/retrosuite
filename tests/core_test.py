@@ -3839,9 +3839,22 @@ def main() -> int:
         if "kein Schlüssel" not in (ohne.blocked or ""):
             print(f"FAIL: fehlender Schlüssel blockiert nicht: {ohne.blocked!r}", file=sys.stderr)
             return 1
+        # Leerer Zielordner: "neben dem Image" bei lokalem Image
+        ohne_ziel = pipeline.plan(zw_set, zw_ziel, {"out_dir": "", "key_dir": zw_keys}, registry)
+        if os.path.dirname(ohne_ziel.output) != tmp and ohne_ziel.blocked:
+            print(f"FAIL: Standardziel: {ohne_ziel.blocked}", file=sys.stderr)
+            return 1
+        # Sprungstellen-Test: lokal möglich, nicht existierender Ordner nicht
+        if not ps3dec.supports_resume(tmp):
+            print("FAIL: supports_resume auf normalem Ordner False", file=sys.stderr)
+            return 1
+        if ps3dec.supports_resume(os.path.join(tmp, "gibt-es-nicht")):
+            print("FAIL: supports_resume auf fehlendem Ordner True", file=sys.stderr)
+            return 1
         print(
             "ps3-ziel ok: Karte plant wie eine Konvertierung (Zielname, --dk/-s, "
-            "Fortschritt aus .part, Prüfschritt), fehlender Schlüssel blockiert"
+            "Fortschritt aus .part, Prüfschritt), fehlender Schlüssel blockiert, "
+            "Sprungstellen-Test unterscheidet lokal von unfähig"
         )
     else:
         print("ps3-ziel ok: übersprungen (ps3dec nicht installiert)")

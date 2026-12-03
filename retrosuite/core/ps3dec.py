@@ -14,11 +14,13 @@ für den Schlüssel).
 
 from __future__ import annotations
 
+import ctypes
 import os
 import shutil
 from dataclasses import dataclass
 
 from . import ps3self
+from ..plat import IS_WINDOWS
 
 TOOL_ID = "ps3dec"
 OUTPUT_SUFFIX = " (entschlüsselt)"
@@ -81,9 +83,50 @@ def already_open(iso: str) -> tuple[bool, str]:
     return False, text
 
 
+def supports_resume(path: str) -> bool:
+    """Kann das Dateisystem dort Löcher stanzen?
+
+    PS3Dec legt beim Entschlüsseln eine ``.resume``-Datei an und stanzt dafür ein
+    Loch (``fallocate(PUNCH_HOLE)``). Netz-Shares (gvfs/SMB, NFS, sshfs) können das
+    nicht und antworten mit ENOTSUP ("Operation not supported (os error 95)") —
+    der Lauf bricht dann nach 0,2 s mit "1 ISO failed" ab. Der Test kostet eine
+    Millisekunde und spart den Fehlversuch.
+    """
+    if IS_WINDOWS:
+        return True
+    probe = os.path.join(path, ".retrosuite-resume-probe")
+    try:
+        with open(probe, "wb") as handle:
+            handle.write(b"\0" * (1 << 20))
+        fd = os.open(probe, os.O_RDWR)
+        try:
+            libc = ctypes.CDLL("libc.so.6", use_errno=True)
+            # FALLOC_FL_PUNCH_HOLE | FALLOC_FL_KEEP_SIZE
+            if libc.fallocate(fd, 0x03, 0, 512 << 10) != 0:
+                return False
+            return True
+        finally:
+            os.close(fd)
+    except OSError:
+        return False
+    finally:
+        try:
+            os.unlink(probe)
+        except OSError:
+            pass
+
+
 def plan(iso: str, key_dir: str, out_dir: str, key_file: str | None = None) -> DecryptPlan:
     """Vorprüfung: Quelle, Schlüssel, Zielordner, Platz. Schreibt nichts."""
-    out_dir = out_dir or os.path.dirname(iso) or "."
+    if not out_dir:
+        # "neben dem Image" ist bei Netz-Images eine Sackgasse (kein PUNCH_HOLE):
+        # dann lieber lokal ablegen, statt an der Vorprüfung zu scheitern.
+        beside = os.path.dirname(iso) or "."
+        if not os.path.isdir(beside) or supports_resume(beside):
+            out_dir = beside
+        else:
+            out_dir = os.path.expanduser(os.path.join("~", "PS3-entschlüsselt"))
+            os.makedirs(out_dir, exist_ok=True)
     stem = output_stem(iso)
     output = os.path.join(out_dir, stem + ".iso")
     result = DecryptPlan(
@@ -117,6 +160,13 @@ def plan(iso: str, key_dir: str, out_dir: str, key_file: str | None = None) -> D
     result.key = value
     if not os.path.isdir(out_dir):
         result.blocked = f"Zielordner fehlt: {out_dir}"
+        return result
+    if not supports_resume(out_dir):
+        result.blocked = (
+            "Zielordner kann keine Sprungstellen-Datei anlegen (Netz-Share): PS3Dec "
+            "bricht dort mit \"Operation not supported\" ab. Bitte einen lokalen "
+            "Ordner als Ziel wählen."
+        )
         return result
     for existing in (output, result.part):
         if os.path.exists(existing):

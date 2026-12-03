@@ -177,7 +177,12 @@ TARGETS: tuple[Target, ...] = (
         platforms=("xbox", "xbox360", None),
 
         options=(
-            Option("out_dir", "Zielordner (leer = neben dem Image)", "text", ""),
+            Option(
+                "out_dir",
+                "Zielordner (leer = neben dem Image; bei Netz-Images ~/PS3-entschlüsselt)",
+                "text",
+                "",
+            ),
             Option("subdir", "Pro Image einen Unterordner", "bool", True),
             Option("skip_update", "Ordner $SystemUpdate überspringen (-s)", "bool", False),
         ),
@@ -223,7 +228,12 @@ TARGETS: tuple[Target, ...] = (
         platforms=("xbox", "xbox360", None),
 
         options=(
-            Option("out_dir", "Zielordner (leer = neben dem Image)", "text", ""),
+            Option(
+                "out_dir",
+                "Zielordner (leer = neben dem Image; bei Netz-Images ~/PS3-entschlüsselt)",
+                "text",
+                "",
+            ),
         ),
     ),
     # --- declared, not implemented yet (roadmap) -------------------------
@@ -542,7 +552,12 @@ TARGETS: tuple[Target, ...] = (
         disc_suffixes=(".iso",),
         platforms=("ps3",),
         options=(
-            Option("out_dir", "Zielordner (leer = neben dem Image)", "text", ""),
+            Option(
+                "out_dir",
+                "Zielordner (leer = neben dem Image; bei Netz-Images ~/PS3-entschlüsselt)",
+                "text",
+                "",
+            ),
         ),
     ),
     Target(
@@ -555,7 +570,12 @@ TARGETS: tuple[Target, ...] = (
         disc_suffixes=(".iso",),
         platforms=("ps3",),
         options=(
-            Option("out_dir", "Zielordner (leer = neben dem Image)", "text", ""),
+            Option(
+                "out_dir",
+                "Zielordner (leer = neben dem Image; bei Netz-Images ~/PS3-entschlüsselt)",
+                "text",
+                "",
+            ),
             Option("key", "Schlüsseldatei (.dkey, leer = automatisch suchen)", "text", ""),
         ),
     ),
@@ -582,7 +602,12 @@ TARGETS: tuple[Target, ...] = (
         # PS3 hat ein eigenes Ziel (extractps3iso): JB-Struktur und Volume-Label
         exclude_platforms=("ps3",),
         options=(
-            Option("out_dir", "Zielordner (leer = neben dem Image)", "text", ""),
+            Option(
+                "out_dir",
+                "Zielordner (leer = neben dem Image; bei Netz-Images ~/PS3-entschlüsselt)",
+                "text",
+                "",
+            ),
             Option("subdir", "Pro Image einen Unterordner", "bool", True),
         ),
     ),
@@ -1536,10 +1561,12 @@ def _plan_steps(media_set, target: Target, options: dict, registry) -> Plan:
     elif target.id == "ps3_decrypt":
         from . import ps3dec
 
-        out_dir = (options.get("out_dir") or "").strip() or os.path.dirname(primary)
+        # Rohwert durchreichen: ps3dec.plan wählt den Standard (neben dem Image oder
+        # lokal, wenn das Image auf einem Share liegt, der keine Löcher stanzen kann).
         key_dir = (options.get("key_dir") or "").strip()
         key_file = (options.get("key") or "").strip() or None
-        job = ps3dec.plan(primary, key_dir, out_dir, key_file)
+        job = ps3dec.plan(primary, key_dir, (options.get("out_dir") or "").strip(), key_file)
+        out_dir = job.out_dir
         result.output = job.output
         if not job.ok:
             result.blocked = job.blocked
@@ -2195,11 +2222,10 @@ def preflight(plan: Plan, registry, dry: bool = False) -> None:
         from . import ps3dec
 
         options = plan.options
-        out_dir = (options.get("out_dir") or "").strip() or os.path.dirname(plan.media_set.primary)
         job = ps3dec.plan(
             plan.media_set.primary,
             (options.get("key_dir") or "").strip(),
-            out_dir,
+            (options.get("out_dir") or "").strip(),
             (options.get("key") or "").strip() or None,
         )
         if not job.ok:
