@@ -15,6 +15,7 @@ machine 0x15 = PowerPC64). The ELF payload itself is encrypted.
 
 from __future__ import annotations
 
+import re
 import os
 import struct
 from dataclasses import dataclass
@@ -175,7 +176,9 @@ def probe_image(path: str, key_dir: str = "") -> tuple[EbootInfo | None, str]:
     # Der Titel aus PARAM.SFO ist die bessere Grundlage für die Schlüsselsuche:
     # Dateinamen sind gekürzt ("ArcaniA"), der SFO-Titel nicht.
     title = read_sfo_title(read, sfo[1], sfo[2]) if sfo else None
-    key_file, others = match_key(title or os.path.basename(path), key_dir)
+    key_file, others = match_key(
+        title or os.path.basename(path), key_dir, region_hint=os.path.basename(path)
+    )
     text = describe(info, key_file, key_count=len(key_files(key_dir)))
     if title and key_title(title) != key_title(path):
         text += f" · Titel laut PARAM.SFO: {title}"
@@ -259,7 +262,61 @@ def key_files(folder: str) -> list[str]:
         return []
 
 
-def match_key(title: str, folder: str) -> tuple[str | None, list[str]]:
+# Regionen, Fassungen und Disc-Kennungen: der Schlüssel muss zum Datenträger passen,
+# nicht zur Sprachvorliebe. "BLES" ist Europa, "BLUS" Amerika, "BLJM/BLJS" Japan,
+# "BLKS" Korea.
+REGION_WOERTER = {
+    "europe": "europe",
+    "usa": "usa",
+    "us": "usa",
+    "america": "usa",
+    "japan": "japan",
+    "korea": "korea",
+    "germany": "germany",
+    "deutschland": "germany",
+    "australia": "australia",
+    "asia": "asia",
+    "france": "france",
+    "italy": "italy",
+    "spain": "spain",
+    "netherlands": "netherlands",
+    "sweden": "sweden",
+    "russia": "russia",
+    "china": "china",
+    "taiwan": "taiwan",
+    "greatest hits": "greatest hits",
+    "ultimate rapture edition": "ultimate rapture edition",
+    "complete edition": "complete edition",
+    "2k collection": "2k collection",
+}
+DISC_REGION = {"bles": "europe", "blus": "usa", "bljm": "japan", "bljs": "japan", "blks": "korea"}
+
+
+def _region_tags(text: str) -> set[str]:
+    niedrig = text.lower()
+    tags: set[str] = set()
+    for wort, tag in REGION_WOERTER.items():
+        if re.search(r"(?<![a-z])" + re.escape(wort) + r"(?![a-z])", niedrig):
+            tags.add(tag)
+    for praefix, nummer in re.findall(r"\b(bl[a-z]{2})[-_ ]?(\d{5})\b", niedrig):
+        tags.add(praefix + nummer)
+        region = DISC_REGION.get(praefix)
+        if region:
+            tags.add(region)
+    return tags
+
+
+def _language_tags(text: str) -> set[str]:
+    tags: set[str] = set()
+    for gruppe in re.findall(r"\(([^)]*)\)", text):
+        for teil in gruppe.split(","):
+            teil = teil.strip().lower()
+            if len(teil) == 2 and teil.isalpha():
+                tags.add(teil)
+    return tags
+
+
+def match_key(title: str, folder: str, region_hint: str = "") -> tuple[str | None, list[str]]:
     """Passende .dkey-Datei zu einem Spielnamen.
 
     Rückgabe: (Treffer oder None, weitere Kandidaten). Verglichen wird der Titel
@@ -284,12 +341,34 @@ def match_key(title: str, folder: str) -> tuple[str | None, list[str]]:
             scored.append((score if candidate != wanted else 1.0, path))
     if not scored:
         return None, []
-    # Bei gleichem Titel entscheidet die Region: deutsch vor Europa vor USA
-    scored.sort(key=lambda pair: (-pair[0], _region_rank(pair[1]), pair[1]))
+    # Bei gleichem Titel muss die Region zum Image passen — NICHT die Vorliebe des
+    # Nutzers. Sonst bekam "BioShock (Europe)" den Germany-Schlüssel und das
+    # Ergebnis war AES-Müll (alles geändert, aber EBOOT blieb Ciphertext).
+    quelle = os.path.basename(title)
+    # Der PARAM.SFO-Titel enthält keine Region ("BioShock") — dann hilft der Dateiname.
+    quelle_region = _region_tags(quelle) or _region_tags(region_hint)
+    quelle_sprachen = _language_tags(quelle) or _language_tags(region_hint)
+
+    def guete(pfad: str) -> float:
+        name = os.path.basename(pfad)
+        region = _region_tags(name)
+        sprachen = _language_tags(name)
+        gleich = len(region & quelle_region)
+        fremd = len(region - quelle_region)
+        return gleich * 3.0 - fremd * 4.0 + 0.1 * len(sprachen & quelle_sprachen)
+
+    if quelle_region:
+        scored.sort(key=lambda pair: (-pair[0], -guete(pair[1]), _region_rank(pair[1]), pair[1]))
+    else:
+        # Ohne Regionsangabe im Image bleibt die Vorliebe (deutsch vor Europa vor USA)
+        scored.sort(key=lambda pair: (-pair[0], _region_rank(pair[1]), pair[1]))
     best_score = scored[0][0]
+    best_guete = guete(scored[0][1]) if quelle_region else 0.0
     others = [
-        path for score, path in scored[1:]
-        if score >= best_score - 0.05 and _region_rank(path) == _region_rank(scored[0][1])
+        path
+        for score, path in scored[1:]
+        if score >= best_score - 0.05
+        and (not quelle_region or guete(path) == best_guete)
     ]
     return scored[0][1], others
 
