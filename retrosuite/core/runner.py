@@ -114,7 +114,7 @@ class Runner:
             job.touch()
             job.detail = ""
             self.events.put(("job", job, "start"))
-            self.events.put(("line", job, f"▶ {job.name} → {job.target_label}"))
+            self.events.put(("line", job, f"▶ {job.name} → {tr(job.target_label)}"))
             if job.plan.command_preview:
                 self.events.put(("line", job, "  " + job.plan.command_preview))
 
@@ -122,9 +122,9 @@ class Runner:
             if job.plan.blocked:
                 reason = job.plan.blocked
                 job.status = STATUS_SKIPPED if reason == "bereits optimiert" else STATUS_ERROR
-                job.detail = reason
+                job.detail = tr(reason)
                 self.events.put(("job", job, "skipped" if job.status == STATUS_SKIPPED else "error"))
-                self.events.put(("line", job, f"↷ {reason}" if job.status == STATUS_SKIPPED else f"✗ {reason}"))
+                self.events.put(("line", job, f"↷ {tr(reason)}" if job.status == STATUS_SKIPPED else f"✗ {tr(reason)}"))
                 self.events.put(("progress", job, 0.0))
                 self._advance_overall(index)
                 continue
@@ -133,9 +133,9 @@ class Runner:
             # und welche Optionen für diesen Satz gedacht waren.
             self._journal_start(job)
             for note in job.plan.notes:
-                self.events.put(("line", job, f"  {note}"))
+                self.events.put(("line", job, f"  {tr(note)}"))
             for warning in job.plan.warnings:
-                self.events.put(("line", job, f"! {warning}"))
+                self.events.put(("line", job, f"! {tr(warning)}"))
 
             success = True
             verify_text = ""
@@ -183,7 +183,7 @@ class Runner:
             if self._stop.is_set() and not success:
                 job.status = STATUS_CANCELLED
                 self.events.put(("job", job, "cancelled"))
-                self.events.put(("line", job, "■ abgebrochen"))
+                self.events.put(("line", job, "■ " + tr("abgebrochen")))
                 self._write_journal(job)
                 self._advance_overall(index)
                 continue
@@ -273,7 +273,7 @@ class Runner:
                         ("line", job, f"  Zwischenordner entfernt: {os.path.basename(path.rstrip('/'))}")
                     )
                 except OSError as exc:
-                    self.events.put(("line", job, f"! Zwischenordner blieb liegen: {path} ({exc})"))
+                    self.events.put(("line", job, trf("! Zwischenordner blieb liegen: {path} ({error})", path=path, error=exc)))
                 continue
             # Die Zwischen-ISO ist sparse: belegt (st_blocks) ist viel weniger als
             # die Disc-Größe, und genau das soll in der Meldung stehen.
@@ -285,7 +285,7 @@ class Runner:
                     ("line", job, f"  Zwischendatei entfernt: {os.path.basename(path)} ({shown / 2**20:.0f} MB belegt)")
                 )
             except OSError as exc:
-                self.events.put(("line", job, f"! Zwischendatei blieb liegen: {path} ({exc})"))
+                self.events.put(("line", job, trf("! Zwischendatei blieb liegen: {path} ({error})", path=path, error=exc)))
 
     def _advance_overall(self, job_index: int) -> None:
         total = len(self.jobs)
@@ -311,7 +311,7 @@ class Runner:
             self._emit_progress(job, job_index, (run_index + inner) / max(1, total_run) * 0.98)
 
         def log(line: str) -> None:
-            self.events.put(("line", job, line))
+            self.events.put(("line", job, tr(line)))
 
         func = getattr(actions, step.func, None)
         if func is None:
@@ -340,7 +340,7 @@ class Runner:
             except OSError:
                 # Niemals stillschweigend im falschen Ordner arbeiten: ein
                 # relativer Zielname würde sonst neben der Anwendung landen.
-                self.events.put(("line", job, f"✗ Arbeitsordner fehlt: {cwd}"))
+                self.events.put(("line", job, trf("✗ Arbeitsordner fehlt: {cwd}", cwd=cwd)))
                 return 127
         where = f" (in {cwd})" if cwd else ""
         self.events.put(("line", job, f"  $ {' '.join(step.argv)}{where}"))
@@ -360,7 +360,7 @@ class Runner:
                 env=child_env(),
             )
         except OSError as exc:
-            self.events.put(("line", job, f"✗ Start fehlgeschlagen: {exc}"))
+            self.events.put(("line", job, trf("✗ Start fehlgeschlagen: {error}", error=exc)))
             return 127
         self._proc = proc
         if step.input_text and proc.stdin is not None:

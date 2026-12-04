@@ -9,6 +9,7 @@ Sprache: ``RETROSUITE_LANGUAGE`` (Umgebungsvariable, für Tests) oder die Einste
 from __future__ import annotations
 
 import os
+import re
 
 LANGUAGES = ("en", "de")
 LABELS = {"en": "English", "de": "Deutsch"}
@@ -353,6 +354,161 @@ EN: dict[str, str] = {
     ".smd (Super Magic Drive, verschachtelt)": ".smd (Super Magic Drive, interleaved)",
 }
 
+# Oberfläche, Warteschlange, Log — Nachtrag (feste Texte, die bisher deutsch blieben)
+EN.update({
+    # Tooltips
+    "Abschalten spart bei großen Discs die halbe Laufzeit, dann wird das Ergebnis nicht kontrolliert":
+        "Turning this off halves the run time for large discs, but the result is not checked",
+    "Aktuelles Ziel mit seinen Optionen als Profil merken": "Save the current target and its options as a profile",
+    "Alle Sets aus der Bibliothek entfernen": "Remove all sets from the library",
+    "Alle Sätze einreihen, die laut Verlauf noch nicht fertig sind — mit dem Ziel und den Optionen ihres letzten Laufs":
+        "Queue all sets that the history shows as not finished — with the target and options of their last run",
+    "Ausgewählte Sätze (ohne Auswahl: die ganze Bibliothek) gegen das DAT prüfen — Ergebnis als Textdokument":
+        "Check the selected sets against the DAT (no selection: the whole library) — result as a text document",
+    "Auswahl nach oben (Playlist-Reihenfolge)": "Move selection up (playlist order)",
+    "Auswahl nach unten (Playlist-Reihenfolge)": "Move selection down (playlist order)",
+    "Cuesheet, GDI-Liste oder Playlist prüfen und bearbeiten": "Check and edit the cuesheet, GDI list or playlist",
+    "EBOOT.BIN im ausgewählten PS3-ISO lesen: SELF (verschlüsselt) oder schon ELF — ohne das Image zu entpacken, Ergebnis im Verlauf":
+        "Read EBOOT.BIN of the selected PS3 ISO: SELF (encrypted) or already ELF — without unpacking the image, result in the history",
+    "Inhalt des ausgewählten Sets als Textdokument öffnen (ohne Entpacken)":
+        "Open the contents of the selected set as a text document (without unpacking)",
+    "NoIntro-DAT laden (Logiqx-XML oder clrmamepro) — auch aus einem ZIP":
+        "Load a No-Intro DAT (Logiqx XML or clrmamepro) — also from a ZIP",
+    "Prüfsumme der ausgewählten Datei jetzt berechnen — ohne Konvertierung, Ergebnis im Verlauf":
+        "Calculate the checksum of the selected file now — without conversion, result in the history",
+    "Prüft alle offenen Aufträge, ohne etwas zu schreiben: Platz, vorhandene Ziele, Werkzeuge":
+        "Checks all open jobs without writing anything: space, existing targets, tools",
+    "Sätze, die laut Verlauf schon fertig umgewandelt sind, nicht erneut einreihen":
+        "Do not queue sets that the history shows as already converted",
+    "Was bisher erledigt wurde: wann, welche Datei, wohin, wie groß":
+        "What has been done so far: when, which file, where to, how big",
+    "Ziel für das ausgewählte Set — die Karte darunter zeigt nur dessen Optionen":
+        "Target for the selected set — the card below only shows its options",
+    "Verfahren für die Prüfsumme": "Checksum method",
+    # Labels und Platzhalter
+    "Erweiterungen": "Extensions",
+    "Für dieses Set gibt es nichts zu packen oder zu prüfen.": "There is nothing to pack or check for this set.",
+    "Für dieses Set gibt es noch kein Konvertierungsziel.": "There is no conversion target for this set yet.",
+    "Noch kein Set ausgewählt.\nDateien oder Ordner links hinzufügen.": "No set selected yet.\nAdd files or folders on the left.",
+    "kein DAT geladen": "no DAT loaded",
+    "Abbruch": "Cancel",
+    "Ordner": "Folder",
+    # Bibliothek-Spalten
+    "Größe": "Size",
+    "Zustand": "State",
+    "erledigt (Verlauf)": "done (history)",
+    "Set": "Set",
+    "Plattform": "Platform",
+    "Format": "Format",
+    # Dialoge
+    "Images und ROMs": "Images and ROMs",
+    "Alle Dateien": "All files",
+    "Dateien öffnen": "Open files",
+    "Ordner auswählen": "Select folder",
+    "Ordner wählen": "Choose folder",
+    "Ordner mit den PS3-Schlüsseldateien": "Folder with the PS3 key files",
+    "DAT-Datei wählen": "Choose DAT file",
+    "DAT-Dateien (*.dat *.xml *.zip);;Alle Dateien (*)": "DAT files (*.dat *.xml *.zip);;All files (*)",
+    "Universelles Werkzeug für Disc- und Image-Formate.": "Universal tool for disc and image formats.",
+    "Xbox (XISO) ist eingebaut; CHD, CSO/ZSO, RVZ, PBP und WBFS folgen.": "Xbox (XISO) is built in; CHD, CSO/ZSO, RVZ, PBP and WBFS follow.",
+    "Ausführende Programme: extract-xiso, chdman, maxcso, dolphin-tool, wit, xorriso …": "Helper programs: extract-xiso, chdman, maxcso, dolphin-tool, wit, xorriso …",
+    # Statuswerte der Warteschlange
+    "Wartet": "Waiting",
+    "Fertig": "Done",
+    "Fehler": "Error",
+    "Abgebrochen": "Cancelled",
+    "Übersprungen": "Skipped",
+    "Geprüft": "Checked",
+    "Läuft": "Running",
+    "Fehlgeschlagen": "Failed",
+    # Lauf-Meldungen
+    "Fertig: ": "Done: ",
+    "Fehlgeschlagen: ": "Failed: ",
+    "Lauf beendet: ": "Run finished: ",
+    "PS3-EBOOT wird gelesen …": "Reading PS3 EBOOT …",
+    "Erst ein PS3-Image aus der Bibliothek auswählen.": "Select a PS3 image from the library first.",
+    "Erst ein DAT wählen.": "Choose a DAT first.",
+    "Erst Sätze hinzufügen — der Verlauf kennt Ziele, aber keine Sätze.": "Add sets first — the history knows targets, but no sets.",
+    "Keine offenen Aufträge.": "No open jobs.",
+    "Keine offenen Aufträge für den Trockenlauf.": "No open jobs for the dry run.",
+    "Kein Ziel gewählt — nichts zu speichern.": "No target selected — nothing to save.",
+    "Erst eine Datei aus der Bibliothek auswählen.": "Select a file from the library first.",
+    "Prüfsumme nicht berechenbar.": "Checksum cannot be calculated.",
+    "Bibliothek ist bereits leer.": "Library is already empty.",
+    "Noch kein Set ausgewählt.": "No set selected yet.",
+    "Ziel passt nicht": "target does not fit",
+    "laut Verlauf schon erledigt": "already done according to history",
+    "schon erledigt": "already done",
+    "ohne Verlaufseintrag": "without history entry",
+    "Trockenlauf": "Dry run",
+})
+
+# Oberfläche: Vorlagen mit Werten (Statuszeile, Log)
+EN.update({
+    "— fertig (Rückgabewert {code})": "— done (return code {code})",
+    "… läuft, Ausgabe folgt": "… running, output follows",
+    "Entschlüsseln: kein Schlüsselordner in der Konfiguration gesetzt (Konfiguration → PS3-Schlüsselordner…)":
+        "Decrypt: no key folder set in the configuration (Configuration → PS3 key folder…)",
+    "nicht gesetzt (Konfiguration → PS3-Schlüsselordner…)": "not set (Configuration → PS3 key folder…)",
+    "Bibliothek geleert ({removed} Set(s) entfernt).": "Library cleared ({removed} set(s) removed).",
+    "Schlüsselordner gesetzt: {count} .dkey-Dateien": "Key folder set: {count} .dkey files",
+    "Schlüsselordner: {folder} ({count} .dkey-Dateien)": "Key folder: {folder} ({count} .dkey files)",
+    "Nicht lesbar: {path}": "Not readable: {path}",
+    "PS3-EBOOT: {name}": "PS3 EBOOT: {name}",
+    "Version {version} · Schlüsselordner: {key_dir}": "Version {version} · key folder: {key_dir}",
+    "{name}: Fehler beim Lesen ({kind}: {error})": "{name}: read error ({kind}: {error})",
+    "ok": "ok",
+    "FEHLER": "ERROR",
+    "DAT nicht lesbar: {error}": "DAT not readable: {error}",
+    "DAT geladen: {label} ({fmt}, {count} Einträge)": "DAT loaded: {label} ({fmt}, {count} entries)",
+    "DAT geladen: {label}": "DAT loaded: {label}",
+    "Keine ROM-Sätze in der Auswahl — das DAT prüft ROMs und ZIPs.": "No ROM sets in the selection — the DAT checks ROMs and ZIPs.",
+    "Prüfe {count} Satz/Sätze gegen {dat} …": "Checking {count} set(s) against {dat} …",
+    "DAT-Prüfung: {count} Satz/Sätze gegen {dat}": "DAT check: {count} set(s) against {dat}",
+    "DAT-Prüfung: keine ROM-Datei gefunden.": "DAT check: no ROM file found.",
+    "DAT-Prüfung als Textdokument: {document}": "DAT check as text document: {document}",
+    "DAT: {ok} von {total} im DAT, {renamed} mit anderem Namen, {unknown} unbekannt — {name}":
+        "DAT: {ok} of {total} in DAT, {renamed} with another name, {unknown} unknown — {name}",
+    "<b>{count} Sets ausgewählt</b> — das Ziel gilt für alle passenden Sets.<br>Erstes: {name} · {format} · {platform}":
+        "<b>{count} sets selected</b> — the target applies to all matching sets.<br>First: {name} · {format} · {platform}",
+    "<b>{name}</b> · {format} · {platform} · {size}": "<b>{name}</b> · {format} · {platform} · {size}",
+    "Inhalt nicht lesbar: {kind}: {error}": "Contents not readable: {kind}: {error}",
+    "Inhalt als Textdokument: {target}": "Contents as text document: {target}",
+    "Inhalt geöffnet: {name}": "Contents opened: {name}",
+    "Playlist mit {count} Disc(s) eingereiht.": "Playlist with {count} disc(s) queued.",
+    "{name}: Ziel passt nicht": "{name}: target does not fit",
+    "{name}: laut Verlauf schon erledigt": "{name}: already done according to history",
+    "{count} Aufträge eingereiht (Mehrfach-Disc je Disc zerlegt)": "{count} jobs queued (multi-disc split into one job per disc)",
+    "{count} Auftrag/Aufträge eingereiht": "{count} job(s) queued",
+    ", {count} übersprungen": ", {count} skipped",
+    "Prüfsumme {algorithm} wird berechnet … ({size})": "Calculating checksum {algorithm} … ({size})",
+    "Prüfsumme {algorithm}: {name} ({size})": "Checksum {algorithm}: {name} ({size})",
+    "Prüfsumme als Textdokument: {document}": "Checksum as text document: {document}",
+    "Prüfsumme {algorithm} angezeigt: {name}": "Checksum {algorithm} shown: {name}",
+    "Verlauf nicht lesbar: {kind}: {error}": "History not readable: {kind}: {error}",
+    "Verlauf als Textdokument: {path} ({count} Einträge)": "History as text document: {path} ({count} entries)",
+    "Verlauf geöffnet: {count} Einträge": "History opened: {count} entries",
+    "{count} Auftrag/Aufträge aus dem Verlauf eingereiht": "{count} job(s) queued from history",
+    ", {count} schon erledigt": ", {count} already done",
+    ", {count} ohne Verlaufseintrag": ", {count} without history entry",
+    "Trockenlauf — {count} Auftrag/Aufträge": "Dry run — {count} job(s)",
+    "Prüfung fehlgeschlagen: {error}": "Check failed: {error}",
+    "{count} Auftrag/Aufträge laufen …": "{count} job(s) running …",
+    "{count} fertig": "{count} done",
+    "{count} übersprungen": "{count} skipped",
+    "{count} fehlerhaft": "{count} with errors",
+    "{count} abgebrochen": "{count} cancelled",
+    "Retro Suite ruft diese Programme auf. Fehlende Werkzeuge holt der Knopf rechts aus dem Netz oder baut sie — ohne root, Ablage in {path}.":
+        "Retro Suite calls these programs. The button on the right fetches missing tools from the internet or builds them — without root, stored in {path}.",
+    "install.sh aus dem Projekt einmal ausführen": "run install.sh from the project once",
+    "Erst ein Set mit einer Zielkarte auswählen.": "Select a set with a target card first.",
+    "Nur für CUE, GDI und M3U verfügbar.": "Only available for CUE, GDI and M3U.",
+    "Keine offenen Aufträge für den Trockenlauf.": "No open jobs for the dry run.",
+})
+
+from .i18n_messages import MESSAGES  # noqa: E402 - Meldungen aus Kern und Lauf
+EN.update(MESSAGES)
+
 # Wortgruppen für Meldungen, die der Kern mit Werten zusammenbaut (Prüfergebnisse).
 # Sie werden erst angewandt, wenn kein ganzer Satz im Katalog steht.
 PHRASES: tuple[tuple[str, str], ...] = (
@@ -401,6 +557,52 @@ def language() -> str:
     return _language
 
 
+_TEMPLATES: list[tuple[int, "re.Pattern[str]", str, str]] | None = None
+
+
+def _templates() -> list[tuple[int, "re.Pattern[str]", str, str]]:
+    """Vorlagen mit Platzhaltern ({name}) als Muster, längste Festtext-Teile zuerst.
+
+    Ein fertig formatierter deutscher Satz wie „kopiere 12 MB nach /x“ passt so auf den
+    Schlüssel „kopiere {size} MB nach {target}“ und wird mit den Werten englisch gefüllt —
+    ohne jede Aufrufstelle umzubauen.
+    """
+    global _TEMPLATES
+    if _TEMPLATES is None:
+        built = []
+        for key, value in EN.items():
+            if "{" not in key:
+                continue
+            pieces = re.split(r"\{(\w+)\}", key)
+            literal = sum(len(p) for p in pieces[0::2])
+            if literal < 5:
+                continue
+            pattern, seen = "", set()
+            for index, piece in enumerate(pieces):
+                if index % 2 == 0:
+                    pattern += re.escape(piece)
+                elif piece in seen:
+                    pattern += f"(?P={piece})"
+                else:
+                    seen.add(piece)
+                    pattern += f"(?P<{piece}>.+?)"
+            built.append((literal, re.compile(pattern, re.DOTALL), value, key))
+        built.sort(key=lambda item: -item[0])
+        _TEMPLATES = built
+    return _TEMPLATES
+
+
+def _from_template(text: str) -> str | None:
+    for _literal, pattern, value, _key in _templates():
+        match = pattern.fullmatch(text)
+        if match:
+            try:
+                return value.format(**match.groupdict())
+            except (KeyError, IndexError, ValueError):
+                continue
+    return None
+
+
 def tr(text: str) -> str:
     """Übersetzt einen deutschen Text; ohne Eintrag bleibt er deutsch."""
     if not text or _language == "de":
@@ -408,6 +610,9 @@ def tr(text: str) -> str:
     treffer = EN.get(text)
     if treffer is not None:
         return treffer
+    formatiert = _from_template(text)
+    if formatiert is not None:
+        return formatiert
     for deutsch, englisch in PREFIXES:
         if text.startswith(deutsch):
             return englisch + text[len(deutsch) :]

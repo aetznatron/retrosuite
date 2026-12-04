@@ -59,7 +59,7 @@ from ..core import (
     tools,
 )
 from .cue_dialog import CueDialog
-from ..i18n import LABELS, LANGUAGES, language, set_language, tr, translate_tree
+from ..i18n import LABELS, LANGUAGES, language, set_language, tr, trf, translate_tree
 from ..plat import cache_base
 from .widgets import TargetCard
 
@@ -255,7 +255,7 @@ class ToolsDialog(QDialog):
             self.log.appendPlainText(text)
 
     def _finished(self, code: int, _status) -> None:
-        self.log.appendPlainText(f"— fertig (Rückgabewert {code})")
+        self.log.appendPlainText(trf("— fertig (Rückgabewert {code})", code=code))
         self.runner = None
         self._set_busy(False)
         self.reload()
@@ -265,7 +265,7 @@ class ToolsDialog(QDialog):
         self.btn_install_missing.setEnabled(not busy and self.btn_install_missing.isEnabled())
         self.btn_close.setEnabled(not busy)
         if busy:
-            self.log.appendPlainText("… läuft, Ausgabe folgt")
+            self.log.appendPlainText(tr("… läuft, Ausgabe folgt"))
 
     def _copy_hint(self) -> None:
         row = self.table.currentRow()
@@ -349,8 +349,7 @@ class MainWindow(QMainWindow):
             options["key_dir"] = str(self.config.get("key_dir") or "")
             if not options["key_dir"]:
                 self._append_log(
-                    "Entschlüsseln: kein Schlüsselordner in der Konfiguration "
-                    "gesetzt (Konfiguration → PS3-Schlüsselordner…)"
+                    tr("Entschlüsseln: kein Schlüsselordner in der Konfiguration gesetzt (Konfiguration → PS3-Schlüsselordner…)")
                 )
         return options
 
@@ -465,7 +464,7 @@ class MainWindow(QMainWindow):
 
         self.library = QTreeWidget()
         self.library.setColumnCount(5)
-        self.library.setHeaderLabels(["Set", "Plattform", "Format", "Größe", "Zustand"])
+        self.library.setHeaderLabels([tr(x) for x in ["Set", "Plattform", "Format", "Größe", "Zustand"]])
         for index, width in enumerate(LIBRARY_COLUMN_DEFAULTS):
             self.library.setColumnWidth(index, width)
         self.library.setAlternatingRowColors(True)
@@ -810,7 +809,7 @@ class MainWindow(QMainWindow):
             if media_set is None:
                 continue
             if media_set.primary in self._done_sources:
-                item.setText(4, "erledigt (Verlauf)")
+                item.setText(4, tr("erledigt (Verlauf)"))
                 item.setForeground(4, Qt.GlobalColor.darkGreen)
             elif media_set.issues:
                 item.setText(4, media_set.localizable_issues())
@@ -833,12 +832,12 @@ class MainWindow(QMainWindow):
         for media_set in self.sets.values():
             size_text = model.human_size(media_set.size) if media_set.size else "—"
             if media_set.primary in self._done_sources:
-                state = "erledigt (Verlauf)"
+                state = tr("erledigt (Verlauf)")
             elif media_set.issues:
                 state = media_set.localizable_issues()
             else:
-                state = "ok"
-            item = QTreeWidgetItem([media_set.name, media_set.platform_label, media_set.format_label, size_text, state])
+                state = tr("ok")
+            item = QTreeWidgetItem([media_set.name, tr(media_set.platform_label), tr(media_set.format_label), size_text, state])
             item.setData(0, Qt.UserRole, media_set.uid)
             if media_set.issues:
                 item.setForeground(4, Qt.GlobalColor.darkYellow)
@@ -880,7 +879,7 @@ class MainWindow(QMainWindow):
 
     def clear_library(self) -> None:
         if not self.sets:
-            self.status_label.setText("Bibliothek ist bereits leer.")
+            self.status_label.setText(tr("Bibliothek ist bereits leer."))
             return
         removed = len(self.sets)
         self.sets.clear()
@@ -889,7 +888,7 @@ class MainWindow(QMainWindow):
         self.set_info.hide()
         self._clear_targets()
         self.btn_inspect.setEnabled(False)
-        self.status_label.setText(f"Bibliothek geleert ({removed} Set(s) entfernt).")
+        self.status_label.setText(trf("Bibliothek geleert ({removed} Set(s) entfernt).", removed=removed))
         self._update_enqueue_label()
 
     def remove_selected_sets(self) -> None:
@@ -921,7 +920,7 @@ class MainWindow(QMainWindow):
         layout.addWidget(label)
         self.hash_box = QComboBox()
         self.hash_box.addItems(["SHA-256", "SHA-1", "MD5", "CRC32"])
-        self.hash_box.setToolTip("Verfahren für die Prüfsumme")
+        self.hash_box.setToolTip(tr("Verfahren für die Prüfsumme"))
         layout.addWidget(self.hash_box)
         self.btn_checksum = QPushButton("Anzeigen")
         self.btn_checksum.setToolTip(
@@ -964,27 +963,30 @@ class MainWindow(QMainWindow):
         self.config["key_dir"] = folder
         self._save_config()
         count = len(ps3self.key_files(folder))
-        self.status_label.setText(f"Schlüsselordner gesetzt: {count} .dkey-Dateien")
-        self._append_log(f"Schlüsselordner: {folder} ({count} .dkey-Dateien)")
+        self.status_label.setText(trf("Schlüsselordner gesetzt: {count} .dkey-Dateien", count=count))
+        self._append_log(trf("Schlüsselordner: {folder} ({count} .dkey-Dateien)", folder=folder, count=count))
 
     def check_ps3_eboot(self) -> None:
         """EBOOT-Kopf des ausgewählten PS3-Images lesen (kein Entpacken, kein Schreiben)."""
         media_set = self.current_set
         if media_set is None:
-            self.status_label.setText("Erst ein PS3-Image aus der Bibliothek auswählen.")
+            self.status_label.setText(tr("Erst ein PS3-Image aus der Bibliothek auswählen."))
             return
         path = media_set.primary
         if not os.path.isfile(path):
-            self.status_label.setText(f"Nicht lesbar: {path}")
+            self.status_label.setText(trf("Nicht lesbar: {path}", path=path))
             return
         key_dir = str(self.config.get("key_dir") or "")
-        self.status_label.setText("PS3-EBOOT wird gelesen …")
-        self._append_log(f"PS3-EBOOT: {os.path.basename(path)}")
+        self.status_label.setText(tr("PS3-EBOOT wird gelesen …"))
+        self._append_log(trf("PS3-EBOOT: {name}", name=os.path.basename(path)))
         # Diagnose: ohne diese Zeile ist bei falscher Meldung nicht zu sehen,
         # welche Version läuft und welchen Ordner sie tatsächlich liest.
         self._append_log(
-            f"  Version {__version__} · Schlüsselordner: "
-            f"{key_dir if key_dir else 'nicht gesetzt (Konfiguration → PS3-Schlüsselordner…)'}"
+            "  " + trf(
+                "Version {version} · Schlüsselordner: {key_dir}",
+                version=__version__,
+                key_dir=key_dir if key_dir else tr("nicht gesetzt (Konfiguration → PS3-Schlüsselordner…)"),
+            )
         )
         box = self._ps3_queue
 
@@ -992,7 +994,7 @@ class MainWindow(QMainWindow):
             try:
                 _info, text = ps3self.probe_image(path, key_dir)
             except Exception as error:  # noqa: BLE001 - Meldung statt Absturz
-                text = f"{os.path.basename(path)}: Fehler beim Lesen ({type(error).__name__}: {error})"
+                text = trf("{name}: Fehler beim Lesen ({kind}: {error})", name=os.path.basename(path), kind=type(error).__name__, error=error)
             box.put(("line", text))
 
         threading.Thread(target=work, name="ps3-eboot", daemon=True).start()
@@ -1010,8 +1012,8 @@ class MainWindow(QMainWindow):
                 self._ps3_job = None
                 ok, text = payload
                 self.last_ps3_text = text
-                self._append_log(f"  {'ok' if ok else 'FEHLER'}: {text}")
-                self.status_label.setText(("Fertig: " if ok else "Fehlgeschlagen: ") + text)
+                self._append_log(f"  {tr('ok') if ok else tr('FEHLER')}: {text}")
+                self.status_label.setText((tr("Fertig: ") if ok else tr("Fehlgeschlagen: ")) + text)
 
     def _build_dat_row(self) -> QWidget:
         """DAT-Prüfung als eigene Zeile unter der Prüfsummen-Zeile."""
@@ -1043,54 +1045,54 @@ class MainWindow(QMainWindow):
         if self.dat_current is not None:
             return self.dat_current.label
         path = str(self.config.get("dat_path") or "")
-        return os.path.basename(path) if path else "kein DAT geladen"
+        return os.path.basename(path) if path else tr("kein DAT geladen")
 
     def choose_dat(self) -> None:
         """DAT-Datei auswählen, laden und den Pfad merken."""
         start = os.path.dirname(str(self.config.get("dat_path") or "")) or self.config.get("last_dir", "")
         path, _filter = QFileDialog.getOpenFileName(
             self,
-            "DAT-Datei wählen",
+            tr("DAT-Datei wählen"),
             start,
-            "DAT-Dateien (*.dat *.xml *.zip);;Alle Dateien (*)",
+            tr("DAT-Dateien (*.dat *.xml *.zip);;Alle Dateien (*)"),
         )
         if not path:
             return
         try:
             loaded = dat_mod.load(path)
         except Exception as exc:  # noqa: BLE001 - Meldung statt Absturz
-            self.status_label.setText(f"DAT nicht lesbar: {exc}")
+            self.status_label.setText(trf("DAT nicht lesbar: {error}", error=exc))
             return
         self.dat_current = loaded
         self.config["dat_path"] = path
         self._save_config()
         self.dat_label.setText(loaded.label)
         self.btn_dat_check.setEnabled(True)
-        self._append_log(f"DAT geladen: {loaded.label} ({loaded.fmt}, {len(loaded.entries)} Einträge)")
-        self.status_label.setText(f"DAT geladen: {loaded.label}")
+        self._append_log(trf("DAT geladen: {label} ({fmt}, {count} Einträge)", label=loaded.label, fmt=loaded.fmt, count=len(loaded.entries)))
+        self.status_label.setText(trf("DAT geladen: {label}", label=loaded.label))
 
     def check_dat(self) -> None:
         """ROM-Sätze gegen das geladene DAT prüfen (eigener Thread)."""
         if self.dat_current is None:
             path = str(self.config.get("dat_path") or "")
             if not path:
-                self.status_label.setText("Erst ein DAT wählen.")
+                self.status_label.setText(tr("Erst ein DAT wählen."))
                 return
             try:
                 self.dat_current = dat_mod.load(path)
             except Exception as exc:  # noqa: BLE001 - Meldung statt Absturz
-                self.status_label.setText(f"DAT nicht lesbar: {exc}")
+                self.status_label.setText(trf("DAT nicht lesbar: {error}", error=exc))
                 return
             self.dat_label.setText(self.dat_current.label)
             self.btn_dat_check.setEnabled(True)
         candidates = [item for item in (self._selected_sets() or list(self.sets.values()))
                       if item.kind in ("rom", "archive")]
         if not candidates:
-            self.status_label.setText("Keine ROM-Sätze in der Auswahl — das DAT prüft ROMs und ZIPs.")
+            self.status_label.setText(tr("Keine ROM-Sätze in der Auswahl — das DAT prüft ROMs und ZIPs."))
             return
         loaded = self.dat_current
-        self.status_label.setText(f"Prüfe {len(candidates)} Satz/Sätze gegen {loaded.label} …")
-        self._append_log(f"DAT-Prüfung: {len(candidates)} Satz/Sätze gegen {loaded.label}")
+        self.status_label.setText(trf("Prüfe {count} Satz/Sätze gegen {dat} …", count=len(candidates), dat=loaded.label))
+        self._append_log(trf("DAT-Prüfung: {count} Satz/Sätze gegen {dat}", count=len(candidates), dat=loaded.label))
         box = self._dat_queue
 
         def work() -> None:
@@ -1109,7 +1111,7 @@ class MainWindow(QMainWindow):
         except queue_module.Empty:
             return
         if not results:
-            self.status_label.setText("DAT-Prüfung: keine ROM-Datei gefunden.")
+            self.status_label.setText(tr("DAT-Prüfung: keine ROM-Datei gefunden."))
             return
         lines: list[str] = []
         current = None
@@ -1123,7 +1125,7 @@ class MainWindow(QMainWindow):
         self.last_dat_text = "\n".join(lines)
         for _name, result in results[:200]:
             self._append_log("  " + result.line)
-        self._append_log(f"DAT-Prüfung als Textdokument: {document}")
+        self._append_log(trf("DAT-Prüfung als Textdokument: {document}", document=document))
         try:
             journal.record_check(
                 [document],
@@ -1135,8 +1137,11 @@ class MainWindow(QMainWindow):
         if not os.environ.get("RETROSUITE_NO_OPEN"):
             QDesktopServices.openUrl(QUrl.fromLocalFile(document))
         self.status_label.setText(
-            f"DAT: {summary['ok']} von {summary['gesamt']} im DAT, {summary['name']} mit anderem Namen, "
-            f"{summary['unbekannt']} unbekannt — {os.path.basename(document)}"
+            trf(
+                "DAT: {ok} von {total} im DAT, {renamed} mit anderem Namen, {unknown} unbekannt — {name}",
+                ok=summary["ok"], total=summary["gesamt"], renamed=summary["name"],
+                unknown=summary["unbekannt"], name=os.path.basename(document),
+            )
         )
 
     def _clear_targets(self) -> None:
@@ -1222,7 +1227,7 @@ class MainWindow(QMainWindow):
         self._clear_targets()
         if not self.current_set:
             self.set_info.hide()
-            placeholder = QLabel("Noch kein Set ausgewählt.\nDateien oder Ordner links hinzufügen.")
+            placeholder = QLabel(tr("Noch kein Set ausgewählt.\nDateien oder Ordner links hinzufügen."))
             placeholder.setObjectName("muted")
             placeholder.setWordWrap(True)
             self.target_layout.insertWidget(0, placeholder)
@@ -1232,12 +1237,20 @@ class MainWindow(QMainWindow):
         selected = self._selected_sets()
         if len(selected) > 1:
             self.set_info.setText(
-                f"<b>{len(selected)} Sets ausgewählt</b> — das Ziel gilt für alle passenden Sets.<br>"
-                f"Erstes: {media_set.name} · {media_set.format_label} · {media_set.platform_label}"
+                trf(
+                    "<b>{count} Sets ausgewählt</b> — das Ziel gilt für alle passenden Sets.<br>"
+                    "Erstes: {name} · {format} · {platform}",
+                    count=len(selected), name=media_set.name,
+                    format=tr(media_set.format_label), platform=tr(media_set.platform_label),
+                )
             )
         else:
             self.set_info.setText(
-                f"<b>{media_set.name}</b> · {media_set.format_label} · {media_set.platform_label} · {size_text}"
+                trf(
+                    "<b>{name}</b> · {format} · {platform} · {size}",
+                    name=media_set.name, format=tr(media_set.format_label),
+                    platform=tr(media_set.platform_label), size=size_text,
+                )
                 + (f"<br>{media_set.localizable_issues()}" if media_set.issues else "")
             )
         self.set_info.show()
@@ -1271,7 +1284,7 @@ class MainWindow(QMainWindow):
         ):
             if any(getattr(card.target, "panel", "convert") == panel for card in self.cards):
                 continue
-            label = QLabel(text)
+            label = QLabel(tr(text))
             label.setObjectName("muted")
             label.setWordWrap(True)
             self._insert_before_stretch(layout, label)
@@ -1371,13 +1384,13 @@ class MainWindow(QMainWindow):
             inspect.write_text(listing, media_set.primary, target)
         except Exception as exc:  # noqa: BLE001 - Meldung statt Absturz
             QApplication.restoreOverrideCursor()
-            self.status_label.setText(f"Inhalt nicht lesbar: {type(exc).__name__}: {exc}")
+            self.status_label.setText(trf("Inhalt nicht lesbar: {kind}: {error}", kind=type(exc).__name__, error=exc))
             return
         QApplication.restoreOverrideCursor()
-        self._append_log(f"Inhalt als Textdokument: {target}")
+        self._append_log(trf("Inhalt als Textdokument: {target}", target=target))
         if not os.environ.get("RETROSUITE_NO_OPEN"):
             QDesktopServices.openUrl(QUrl.fromLocalFile(target))
-        self.status_label.setText(f"Inhalt geöffnet: {os.path.basename(target)}")
+        self.status_label.setText(trf("Inhalt geöffnet: {name}", name=os.path.basename(target)))
 
     def _update_enqueue_label(self) -> None:
         count = len(self._selected_sets())
@@ -1403,12 +1416,12 @@ class MainWindow(QMainWindow):
         if getattr(card.target, "multi", False):
             plan = pipeline.plan_playlist(targets, card.target, options, self.registry)
             if plan.blocked:
-                self.status_label.setText(plan.blocked)
+                self.status_label.setText(tr(plan.blocked))
                 return
             job = model.Job(plan)
             self.queue.append(job)
             self._add_queue_row(job)
-            self.status_label.setText(f"Playlist mit {len(targets)} Disc(s) eingereiht.")
+            self.status_label.setText(trf("Playlist mit {count} Disc(s) eingereiht.", count=len(targets)))
             self._update_enqueue_label()
             return
         added = 0
@@ -1420,11 +1433,11 @@ class MainWindow(QMainWindow):
             }
             if card.target.id not in usable_ids:
                 skipped += 1
-                reasons.append(f"{media_set.name}: Ziel passt nicht")
+                reasons.append(trf("{name}: Ziel passt nicht", name=media_set.name))
                 continue
             if self.skip_done_check.isChecked() and media_set.primary in self._done_sources:
                 skipped += 1
-                reasons.append(f"{media_set.name}: laut Verlauf schon erledigt")
+                reasons.append(trf("{name}: laut Verlauf schon erledigt", name=media_set.name))
                 continue
             if any(
                 job.plan.media_set.uid == media_set.uid
@@ -1442,11 +1455,11 @@ class MainWindow(QMainWindow):
                 self._add_queue_row(job)
                 added += 1
         if added > len(targets):
-            message = f"{added} Aufträge eingereiht (Mehrfach-Disc je Disc zerlegt)"
+            message = trf("{count} Aufträge eingereiht (Mehrfach-Disc je Disc zerlegt)", count=added)
         else:
-            message = f"{added} Auftrag/Aufträge eingereiht"
+            message = trf("{count} Auftrag/Aufträge eingereiht", count=added)
         if skipped:
-            message += f", {skipped} übersprungen" + (f" ({reasons[0]})" if reasons else "")
+            message += trf(", {count} übersprungen", count=skipped) + (f" ({reasons[0]})" if reasons else "")
         self.status_label.setText(message + ".")
         self._update_enqueue_label()
 
@@ -1456,7 +1469,7 @@ class MainWindow(QMainWindow):
         name_item = QTableWidgetItem(job.name)
         name_item.setData(Qt.UserRole, job.uid)
         self.queue_table.setItem(row, 0, name_item)
-        self.queue_table.setItem(row, 1, QTableWidgetItem(job.target_label))
+        self.queue_table.setItem(row, 1, QTableWidgetItem(tr(job.target_label)))
         self.queue_table.setItem(row, 2, QTableWidgetItem(tr(job.status)))
         progress = QProgressBar()
         progress.setRange(0, 1000)
@@ -1575,7 +1588,7 @@ class MainWindow(QMainWindow):
         paths = [ref.path for ref in media_set.files] or [media_set.primary]
         for path in paths:
             if not os.path.exists(path):
-                self.status_label.setText(f"Nicht lesbar: {path}")
+                self.status_label.setText(trf("Nicht lesbar: {path}", path=path))
                 return
         total = 0
         for path in paths:
@@ -1584,9 +1597,11 @@ class MainWindow(QMainWindow):
             except OSError:
                 pass
         self.status_label.setText(
-            f"Prüfsumme {algorithm} wird berechnet … ({model.human_size(total)})"
+            trf("Prüfsumme {algorithm} wird berechnet … ({size})", algorithm=algorithm, size=model.human_size(total))
         )
-        self._append_log(f"Prüfsumme {algorithm}: {media_set.name} ({model.human_size(total)})")
+        self._append_log(
+            trf("Prüfsumme {algorithm}: {name} ({size})", algorithm=algorithm, name=media_set.name, size=model.human_size(total))
+        )
         source = media_set.primary
         box = self._checksum_queue
 
@@ -1613,20 +1628,20 @@ class MainWindow(QMainWindow):
         except queue_module.Empty:
             return
         if not entries or not any(digest for _p, _s, digest in entries):
-            self.status_label.setText("Prüfsumme nicht berechenbar.")
+            self.status_label.setText(tr("Prüfsumme nicht berechenbar."))
             return
         document = hashutil.write_report(entries, algorithm, source)
         self.last_checksum_text = "\n".join(hashutil.report_lines(entries, algorithm))
         for path, _size, digest in entries:
             self._append_log(f"  {algorithm} {digest}  {os.path.basename(path)}")
-        self._append_log(f"Prüfsumme als Textdokument: {document}")
+        self._append_log(trf("Prüfsumme als Textdokument: {document}", document=document))
         try:
             journal.record_check(paths, algorithm, entries)
         except Exception:  # noqa: BLE001 - Journal ist Beiwerk
             pass
         if not os.environ.get("RETROSUITE_NO_OPEN"):
             QDesktopServices.openUrl(QUrl.fromLocalFile(document))
-        self.status_label.setText(f"Prüfsumme {algorithm} angezeigt: {os.path.basename(document)}")
+        self.status_label.setText(trf("Prüfsumme {algorithm} angezeigt: {name}", algorithm=algorithm, name=os.path.basename(document)))
 
     def open_journal(self) -> None:
         """Verlauf als Textdokument schreiben und öffnen."""
@@ -1634,12 +1649,12 @@ class MainWindow(QMainWindow):
             path = journal.write_text()
             count = len(journal.read())
         except Exception as exc:  # noqa: BLE001 - Meldung statt Absturz
-            self.status_label.setText(f"Verlauf nicht lesbar: {type(exc).__name__}: {exc}")
+            self.status_label.setText(trf("Verlauf nicht lesbar: {kind}: {error}", kind=type(exc).__name__, error=exc))
             return
-        self._append_log(f"Verlauf als Textdokument: {path} ({count} Einträge)")
+        self._append_log(trf("Verlauf als Textdokument: {path} ({count} Einträge)", path=path, count=count))
         if not os.environ.get("RETROSUITE_NO_OPEN"):
             QDesktopServices.openUrl(QUrl.fromLocalFile(path))
-        self.status_label.setText(f"Verlauf geöffnet: {count} Einträge")
+        self.status_label.setText(trf("Verlauf geöffnet: {count} Einträge", count=count))
 
     def resume_from_journal(self) -> None:
         """Offene Sätze mit ihrem letzten Ziel und den letzten Optionen einreihen."""
@@ -1647,7 +1662,7 @@ class MainWindow(QMainWindow):
             runs = journal.last_runs()
             done = journal.completed_sources()
         except Exception as exc:  # noqa: BLE001 - Journal ist Beiwerk
-            self.status_label.setText(f"Verlauf nicht lesbar: {type(exc).__name__}: {exc}")
+            self.status_label.setText(trf("Verlauf nicht lesbar: {kind}: {error}", kind=type(exc).__name__, error=exc))
             return
         if not self.sets:
             self.status_label.setText("Erst Sätze hinzufügen — der Verlauf kennt Ziele, aber keine Sätze.")
@@ -1681,11 +1696,11 @@ class MainWindow(QMainWindow):
                 self.queue.append(job)
                 self._add_queue_row(job)
                 added += 1
-        message = f"{added} Auftrag/Aufträge aus dem Verlauf eingereiht"
+        message = trf("{count} Auftrag/Aufträge aus dem Verlauf eingereiht", count=added)
         if skipped:
-            message += f", {skipped} schon erledigt"
+            message += trf(", {count} schon erledigt", count=skipped)
         if unknown:
-            message += f", {unknown} ohne Verlaufseintrag"
+            message += trf(", {count} ohne Verlaufseintrag", count=unknown)
         self.status_label.setText(message + ".")
         self._append_log(message + ".")
         self._update_enqueue_label()
@@ -1694,11 +1709,11 @@ class MainWindow(QMainWindow):
         """Alle offenen Aufträge prüfen, ohne etwas zu schreiben (Trockenlauf)."""
         pending = [job for job in self.queue if job.status in (model.STATUS_WAITING, model.STATUS_ERROR)]
         if not pending:
-            self.status_label.setText("Keine offenen Aufträge für den Trockenlauf.")
+            self.status_label.setText(tr("Keine offenen Aufträge für den Trockenlauf."))
             return
         ready = 0
         blocked = 0
-        lines = [f"Trockenlauf — {len(pending)} Auftrag/Aufträge", ""]
+        lines = [trf("Trockenlauf — {count} Auftrag/Aufträge", count=len(pending)), ""]
         for job in pending:
             plan = job.plan
             plan.blocked = ""
@@ -1706,21 +1721,21 @@ class MainWindow(QMainWindow):
             try:
                 pipeline.preflight(plan, self.registry, dry=True)
             except Exception as exc:  # noqa: BLE001 - der Trockenlauf darf nicht abstürzen
-                plan.blocked = f"Prüfung fehlgeschlagen: {exc}"
+                plan.blocked = trf("Prüfung fehlgeschlagen: {error}", error=exc)
             name = f"{plan.media_set.name} → {plan.target.label_for(plan.media_set.platform)}"
             if plan.blocked:
                 blocked += 1
-                lines.append(f"✗ {name}: {plan.blocked}")
-                self._append_log(f"✗ Trockenlauf: {name}: {plan.blocked}")
+                lines.append(trf("✗ {name}: {blocked}", name=name, blocked=tr(plan.blocked)))
+                self._append_log(trf("✗ Trockenlauf: {name}: {blocked}", name=name, blocked=tr(plan.blocked)))
             else:
                 ready += 1
                 note = "; ".join(plan.notes) if plan.notes else ""
-                lines.append(f"✓ {name}{(' — ' + note) if note else ''}")
-                self._append_log(f"✓ Trockenlauf: {name}")
+                lines.append(f"✓ {name}{(' — ' + tr(note)) if note else ''}")
+                self._append_log(trf("✓ Trockenlauf: {name}", name=name))
             for warning in plan.warnings:
-                lines.append(f"! {name}: {warning}")
-                self._append_log(f"! Trockenlauf: {warning}")
-        summary = f"Trockenlauf: {ready} bereit, {blocked} blockiert (nichts geschrieben)"
+                lines.append(trf("! {name}: {warning}", name=name, warning=tr(warning)))
+                self._append_log(trf("! Trockenlauf: {warning}", warning=tr(warning)))
+        summary = trf("Trockenlauf: {ready} bereit, {blocked} blockiert (nichts geschrieben)", ready=ready, blocked=blocked)
         lines.insert(1, summary)
         path = ""
         try:
@@ -1743,7 +1758,7 @@ class MainWindow(QMainWindow):
             return
         pending = [job for job in self.queue if job.status in (model.STATUS_WAITING, model.STATUS_ERROR)]
         if not pending:
-            self.status_label.setText("Keine offenen Aufträge.")
+            self.status_label.setText(tr("Keine offenen Aufträge."))
             return
         for job in pending:
             job.status = model.STATUS_WAITING
@@ -1758,7 +1773,7 @@ class MainWindow(QMainWindow):
         self.runner = runner.Runner(self.registry, pending, self.events)
         self.btn_start.setEnabled(False)
         self.btn_stop.setEnabled(True)
-        self.status_label.setText(f"{len(pending)} Auftrag/Aufträge laufen …")
+        self.status_label.setText(trf("{count} Auftrag/Aufträge laufen …", count=len(pending)))
         self.runner.start()
 
     def stop_queue(self) -> None:
@@ -1792,7 +1807,7 @@ class MainWindow(QMainWindow):
                 self._finish_run()
 
     def _append_log(self, text: str) -> None:
-        self.log_view.appendPlainText(text)
+        self.log_view.appendPlainText(tr(text))
 
     def _set_progress(self, job: model.Job, fraction: float) -> None:
         row = self._row_for(job)
@@ -1825,14 +1840,14 @@ class MainWindow(QMainWindow):
         failed = sum(1 for job in jobs if job.status == model.STATUS_ERROR)
         skipped = sum(1 for job in jobs if job.status == model.STATUS_SKIPPED)
         cancelled = sum(1 for job in jobs if job.status == model.STATUS_CANCELLED)
-        parts = [f"{done} fertig"]
+        parts = [trf("{count} fertig", count=done)]
         if skipped:
-            parts.append(f"{skipped} übersprungen")
+            parts.append(trf("{count} übersprungen", count=skipped))
         if failed:
-            parts.append(f"{failed} fehlerhaft")
+            parts.append(trf("{count} fehlerhaft", count=failed))
         if cancelled:
-            parts.append(f"{cancelled} abgebrochen")
-        self.status_label.setText("Lauf beendet: " + ", ".join(parts) + ".")
+            parts.append(trf("{count} abgebrochen", count=cancelled))
+        self.status_label.setText(tr("Lauf beendet: ") + ", ".join(parts) + ".")
 
     # -- lifecycle --------------------------------------------------------
     def closeEvent(self, event) -> None:
