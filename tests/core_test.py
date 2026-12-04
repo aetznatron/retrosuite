@@ -3713,8 +3713,15 @@ def main() -> int:
     if job.key != "33" * 16:
         print(f"FAIL: Schlüssel nicht übernommen: {job.key[:4]}…", file=sys.stderr)
         return 1
-    if not job.output.endswith("Alpha Protocol [BLES00704] (entschlüsselt).iso"):
-        print(f"FAIL: Zielname: {os.path.basename(job.output)}", file=sys.stderr)
+    if not job.output.endswith("Alpha Protocol [BLES00704] (decrypting).iso"):
+        print(f"FAIL: Arbeitsdatei: {os.path.basename(job.output)}", file=sys.stderr)
+        return 1
+    if not job.final.endswith("Alpha Protocol [BLES00704].iso") or job.renamed:
+        print(f"FAIL: Endname/Umbenennen (anderer Ordner): {job.final} / {job.renamed!r}", file=sys.stderr)
+        return 1
+    neben = ps3dec.plan(dec_src, dec_keys, os.path.dirname(dec_src))
+    if not neben.renamed.endswith("Alpha Protocol [BLES00704] (encrypted).iso"):
+        print(f"FAIL: Original-Umbenennung im selben Ordner fehlt: {neben.renamed!r}", file=sys.stderr)
         return 1
     cmd = ps3dec.command("/pfad/ps3dec", job, threads=2)
     if cmd[0] != "/pfad/ps3dec" or cmd[1] != dec_src:
@@ -3734,13 +3741,13 @@ def main() -> int:
         print("FAIL: vorhandenes Ziel nicht erkannt", file=sys.stderr)
         return 1
     os.remove(job.part)
-    with open(job.output, "wb") as handle:
+    with open(job.final, "wb") as handle:
         handle.write(b"\0" * 100)
     ok_verify, text_verify = ps3dec.verify(job)
     if ok_verify or "zu klein" not in text_verify:
         print(f"FAIL: Prüfung akzeptiert zu kleine Ausgabe: {text_verify}", file=sys.stderr)
         return 1
-    with open(job.output, "wb") as handle:
+    with open(job.final, "wb") as handle:
         handle.write(b"\0" * 4096)
     ok_verify, text_verify = ps3dec.verify(job)
     if not ok_verify:
@@ -3755,6 +3762,62 @@ def main() -> int:
         "Fortschritt aus .part, Ausgabe zu klein erkannt"
     )
 
+
+    # --- PS3-Tausch nach dem Lauf: Original → „(encrypted)“, Ergebnis → Originalname ---
+    schluessel_datei = os.path.join(tmp, "swap-key.dkey")
+    with open(schluessel_datei, "w") as handle:
+        handle.write("44" * 16 + "\n")
+    gleich = os.path.join(tmp, "swap-gleich")
+    os.makedirs(gleich, exist_ok=True)
+    gleich_src = os.path.join(gleich, "Swap Probe [BLUS00001].iso")
+    with open(gleich_src, "wb") as handle:
+        handle.write(b"\0" * 4096)
+    gleich_plan = ps3dec.plan(gleich_src, "", gleich, key_file=schluessel_datei)
+    if not gleich_plan.ok or not gleich_plan.renamed.endswith("Swap Probe [BLUS00001] (encrypted).iso"):
+        print(f"FAIL: Tauschplan (gleicher Ordner): {gleich_plan.blocked!r} {gleich_plan.renamed!r}", file=sys.stderr)
+        return 1
+    with open(gleich_plan.output, "wb") as handle:  # so tut es PS3Dec am Ende
+        handle.write(b"\x11" * 4096)
+    ok_swap, text_swap = ps3dec.swap(gleich_src, gleich)
+    if not ok_swap:
+        print(f"FAIL: Tausch: {text_swap}", file=sys.stderr)
+        return 1
+    with open(gleich_plan.renamed, "rb") as handle:
+        original_nach = handle.read()
+    with open(gleich_src, "rb") as handle:
+        ergebnis_nach = handle.read()
+    if original_nach != b"\0" * 4096 or ergebnis_nach != b"\x11" * 4096 or os.path.exists(gleich_plan.output):
+        print("FAIL: Tausch vertauscht Inhalte oder lässt Arbeitsdatei liegen", file=sys.stderr)
+        return 1
+    ok_verify, text_verify = ps3dec.verify(gleich_plan)
+    if not ok_verify:
+        print(f"FAIL: Prüfung: {text_verify}", file=sys.stderr)
+        return 1
+    anderer = os.path.join(tmp, "swap-ziel")
+    quelle = os.path.join(tmp, "swap-quelle")
+    os.makedirs(anderer, exist_ok=True)
+    os.makedirs(quelle, exist_ok=True)
+    andere_src = os.path.join(quelle, "Swap Probe [BLUS00002].iso")
+    with open(andere_src, "wb") as handle:
+        handle.write(b"\0" * 4096)
+    andere_plan = ps3dec.plan(andere_src, "", anderer, key_file=schluessel_datei)
+    if not andere_plan.ok or andere_plan.renamed:
+        print(f"FAIL: anderer Ordner darf Original nicht umbenennen: {andere_plan.blocked!r}", file=sys.stderr)
+        return 1
+    with open(andere_plan.output, "wb") as handle:
+        handle.write(b"\x22" * 4096)
+    ok_swap, _ = ps3dec.swap(andere_src, anderer)
+    if not ok_swap or not os.path.isfile(os.path.join(anderer, "Swap Probe [BLUS00002].iso")):
+        print("FAIL: Ergebnis im Zielordner fehlt nach Tausch", file=sys.stderr)
+        return 1
+    if os.listdir(quelle) != ["Swap Probe [BLUS00002].iso"]:
+        print(f"FAIL: Quellordner verändert: {os.listdir(quelle)}", file=sys.stderr)
+        return 1
+    ohne_arbeit, _ = ps3dec.swap(andere_src, anderer)
+    if ohne_arbeit:
+        print("FAIL: Tausch ohne Arbeitsdatei meldet Erfolg", file=sys.stderr)
+        return 1
+    print("ps3-tausch ok: Original → (encrypted) im selben Ordner, Ergebnis bekommt Originalnamen, anderer Ordner ohne Umbenennung")
 
     # --- Erkennung: Wurzelverzeichnis jenseits der ersten 32 Sektoren -----
     # Regression: der Wurzelvergleich lief gegen 512 Sektoren, obwohl nur 32 gelesen
@@ -3814,22 +3877,23 @@ def main() -> int:
         if zw_plan.blocked:
             print(f"FAIL: Entschlüsselungsplan blockiert: {zw_plan.blocked}", file=sys.stderr)
             return 1
-        if not zw_plan.output.endswith("(entschlüsselt).iso"):
-            print(f"FAIL: Zielname: {zw_plan.output}", file=sys.stderr)
+        zw_work = os.path.join(zw_out, os.path.splitext(os.path.basename(zw_src))[0] + " (decrypting).iso")
+        if os.path.basename(zw_plan.output) != os.path.basename(zw_src):
+            print(f"FAIL: Endname: {zw_plan.output}", file=sys.stderr)
             return 1
         lauf = [step for step in zw_plan.steps if step.kind == "run"]
         pruefung = [step for step in zw_plan.steps if step.kind == "verify"]
         if not lauf or "--dk" not in lauf[0].argv or "-s" not in lauf[0].argv:
             print(f"FAIL: Aufrufzeile: {lauf[0].argv if lauf else 'kein Lauf'}", file=sys.stderr)
             return 1
-        if getattr(lauf[0], "watch_alt", "") != zw_plan.output:
+        if getattr(lauf[0], "watch_alt", "") != zw_work:
             print(f"FAIL: watch_alt fehlt: {getattr(lauf[0], 'watch_alt', None)}", file=sys.stderr)
             return 1
-        if zw_plan.tidy != [zw_plan.output + ".resume"]:
+        if zw_plan.tidy != [zw_work + ".resume"]:
             print(f"FAIL: tidy falsch: {zw_plan.tidy}", file=sys.stderr)
             return 1
         # .resume bleibt nach einem Fehlschlag liegen, nach Erfolg wird sie entfernt
-        resume = zw_plan.output + ".resume"
+        resume = zw_work + ".resume"
         open(resume, "wb").write(b"x" * 32)
         import importlib
         import queue as queue_module

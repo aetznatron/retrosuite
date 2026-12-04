@@ -23,7 +23,10 @@ from . import ps3self
 from ..plat import IS_WINDOWS
 
 TOOL_ID = "ps3dec"
-OUTPUT_SUFFIX = " (entschlüsselt)"
+# PS3Dec schreibt in eine Arbeitsdatei mit diesem Zusatz. Danach wird das Original
+# nach „<Name> (encrypted).iso“ umbenannt und die Arbeitsdatei bekommt seinen Namen.
+WORK_SUFFIX = " (decrypting)"
+ENCRYPTED_SUFFIX = " (encrypted)"
 PART_SUFFIX = ".part"
 RESUME_SUFFIX = ".resume"
 MIN_FREE_FACTOR = 1.05  # etwas Luft über der Quellgröße
@@ -35,9 +38,11 @@ class DecryptPlan:
     key_file: str
     key: str
     out_dir: str
-    out_stem: str
-    output: str
+    out_stem: str  # Name der Arbeitsdatei ohne .iso (so übergibt es PS3Dec mit -n)
+    output: str  # Arbeitsdatei, in die PS3Dec schreibt
     part: str
+    final: str = ""  # Endname: gleicher Name wie das Original
+    renamed: str = ""  # nur wenn Ziel = Quellordner: neuer Name des Originals
     blocked: str = ""
     note: str = ""
 
@@ -46,10 +51,26 @@ class DecryptPlan:
         return not self.blocked
 
 
-def output_stem(iso: str) -> str:
-    """Zielname ohne Endung: ``Alpha Protocol [BLES00704].iso`` → ``… (entschlüsselt)``."""
-    stem = os.path.splitext(os.path.basename(iso))[0]
-    return stem + OUTPUT_SUFFIX
+def names(iso: str, out_dir: str) -> tuple[str, str, str]:
+    """(Arbeitsdatei, Endname, neuer Name des Originals oder ``""``).
+
+    Das Original wird nur umbenannt, wenn das Ergebnis in denselben Ordner käme —
+    sonst liegt es unangetastet da und das Ergebnis trägt einfach seinen Namen.
+    """
+    base = os.path.basename(iso)
+    stem, ext = os.path.splitext(base)
+    work = os.path.join(out_dir, stem + WORK_SUFFIX + ".iso")
+    final = os.path.join(out_dir, base)
+    beside = os.path.dirname(iso) or "."
+    same = os.path.normcase(os.path.abspath(out_dir)) == os.path.normcase(os.path.abspath(beside))
+    return work, final, (encrypted_name(iso) if same else "")
+
+
+def encrypted_name(iso: str) -> str:
+    """Neuer Name des Originals: ``Alpha [BLES00704].iso`` → ``Alpha [BLES00704] (encrypted).iso``."""
+    stem, ext = os.path.splitext(os.path.basename(iso))
+    return os.path.join(os.path.dirname(iso), stem + ENCRYPTED_SUFFIX + ext)
+
 
 
 def looks_encrypted(iso: str) -> tuple[bool, str]:
@@ -127,16 +148,17 @@ def plan(iso: str, key_dir: str, out_dir: str, key_file: str | None = None) -> D
         else:
             out_dir = os.path.expanduser(os.path.join("~", "PS3-entschlüsselt"))
             os.makedirs(out_dir, exist_ok=True)
-    stem = output_stem(iso)
-    output = os.path.join(out_dir, stem + ".iso")
+    work, final, renamed = names(iso, out_dir)
     result = DecryptPlan(
         source=iso,
         key_file=key_file or "",
         key="",
         out_dir=out_dir,
-        out_stem=stem,
-        output=output,
-        part=output + PART_SUFFIX,
+        out_stem=os.path.splitext(os.path.basename(work))[0],
+        output=work,
+        part=work + PART_SUFFIX,
+        final=final,
+        renamed=renamed,
     )
     if not os.path.isfile(iso):
         result.blocked = f"Quelle nicht lesbar: {iso}"
@@ -168,10 +190,16 @@ def plan(iso: str, key_dir: str, out_dir: str, key_file: str | None = None) -> D
             "Ordner als Ziel wählen."
         )
         return result
-    for existing in (output, result.part):
+    for existing in (result.output, result.part):
         if os.path.exists(existing):
             result.blocked = f"Ziel existiert schon: {os.path.basename(existing)}"
             return result
+    if renamed and os.path.exists(renamed):
+        result.blocked = f"Ziel existiert schon: {os.path.basename(renamed)}"
+        return result
+    if not renamed and os.path.exists(final):
+        result.blocked = f"Ziel existiert schon: {os.path.basename(final)}"
+        return result
     try:
         needed = int(os.path.getsize(iso) * MIN_FREE_FACTOR)
         free = shutil.disk_usage(out_dir).free
@@ -184,7 +212,7 @@ def plan(iso: str, key_dir: str, out_dir: str, key_file: str | None = None) -> D
             f"{needed // (1024 ** 2)} MB nötig"
         )
         return result
-    result.note = f"{os.path.basename(result.key_file)} → {os.path.basename(output)}"
+    result.note = f"{os.path.basename(result.key_file)} → {os.path.basename(result.output)}"
     return result
 
 
@@ -228,13 +256,39 @@ def cleanup(job: DecryptPlan) -> None:
             pass
 
 
+def swap(iso: str, out_dir: str) -> tuple[bool, str]:
+    """Nach erfolgreichem Lauf: Original umbenennen, Arbeitsdatei auf den Originalnamen.
+
+    Reihenfolge so gewählt, dass nie beide Dateien fehlen: erst das Original weg vom
+    Namen, dann die Arbeitsdatei auf den freien Namen. Scheitert der zweite Schritt,
+    bekommt das Original seinen Namen zurück.
+    """
+    work, final, renamed = names(iso, out_dir)
+    if not os.path.isfile(work):
+        return False, f"Arbeitsdatei fehlt: {os.path.basename(work)}"
+    try:
+        if renamed:
+            os.rename(iso, renamed)
+        try:
+            os.rename(work, final)
+        except OSError:
+            if renamed:
+                os.rename(renamed, iso)
+            raise
+    except OSError as error:
+        return False, f"Umbenennen fehlgeschlagen: {error}"
+    if renamed:
+        return True, f"Original: {os.path.basename(renamed)} · Ergebnis: {os.path.basename(final)}"
+    return True, f"Ergebnis: {os.path.basename(final)}"
+
+
 def verify(job: DecryptPlan) -> tuple[bool, str]:
     """Ergebnis prüfen: Datei da, plausibel groß, keine Reste."""
-    if not os.path.isfile(job.output):
-        return False, f"keine Ausgabe: {os.path.basename(job.output)}"
+    if not os.path.isfile(job.final):
+        return False, f"keine Ausgabe: {os.path.basename(job.final)}"
     try:
-        size = os.path.getsize(job.output)
-        source = os.path.getsize(job.source)
+        size = os.path.getsize(job.final)
+        source = os.path.getsize(job.source if os.path.isfile(job.source) else job.renamed)
     except OSError as error:
         return False, f"Ausgabe nicht lesbar: {error}"
     if size < source * 0.9:
@@ -243,4 +297,4 @@ def verify(job: DecryptPlan) -> tuple[bool, str]:
     # nur eine übrig gebliebene .part bedeutet, dass nicht fertig geschrieben wurde.
     if os.path.exists(job.part):
         return False, f"nicht fertig geschrieben: {os.path.basename(job.part)} liegt noch da"
-    return True, f"{os.path.basename(job.output)} · {size} Byte"
+    return True, f"{os.path.basename(job.final)} · {size} Byte"

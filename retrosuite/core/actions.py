@@ -453,6 +453,15 @@ def _convert_bin(bin_path: str, out, progress, done, total, skip=0, frame=2352, 
     return written
 
 
+def ps3_swap(plan, binary: str | None, progress, log) -> tuple[bool, str]:
+    """PS3-Entschlüsselung: Original umbenennen, Arbeitsdatei auf den Originalnamen (siehe ps3dec.swap)."""
+    from . import ps3dec
+
+    ok, text = ps3dec.swap(plan.media_set.primary, os.path.dirname(plan.output))
+    log(text)
+    return ok, text
+
+
 def stage_source(plan, binary: str | None, progress, log) -> tuple[bool, str]:
     """Quelle in den Cache kopieren, wenn das Werkzeug über FUSE zu langsam liest."""
     source, target = plan.media_set.primary, plan.staging

@@ -4,7 +4,6 @@ from __future__ import annotations
 import os
 import queue
 import re
-import select
 import shutil
 import signal
 import subprocess
@@ -386,16 +385,30 @@ class Runner:
             watch_total or (step.watch_bytes and (step.watch_path or getattr(step, "watch_alt", "")))
         )
         last_tick = 0.0
+        # Lesen in einem eigenen Faden: select() auf einer Pipe geht unter Windows nicht
+        # (WinError 10093). Das frühere Lesen ohne Zeitgeber ließ den Balken bis zur
+        # letzten Ausgabe von PS3Dec auf 0 stehen und sprang dann auf 98.
+        chunks: queue.Queue = queue.Queue()
+
+        def _pump() -> None:
+            try:
+                while True:
+                    data = os.read(fd, 8192)
+                    chunks.put(data)
+                    if not data:
+                        return
+            except OSError:
+                chunks.put(b"")
+
+        threading.Thread(target=_pump, name="runner-read", daemon=True).start()
         while True:
             if watching:
-                # Werkzeuge ohne Ausgabe (dolphin-tool): kurz warten, ob etwas
-                # kommt — sonst Fortschritt aus der wachsenden Datei bzw. aus
+                # Werkzeuge ohne Ausgabe (dolphin-tool, PS3Dec): alle 0,3 s nachsehen,
+                # ob etwas kommt — sonst Fortschritt aus der wachsenden Datei bzw. aus
                 # den IO-Zählern des Prozesses schätzen.
                 try:
-                    ready = bool(select.select([fd], [], [], 0.3)[0])
-                except (OSError, ValueError):
-                    ready = True
-                if not ready:
+                    chunk = chunks.get(timeout=0.3)
+                except queue.Empty:
                     now = time.monotonic()
                     if now - last_tick >= 0.25:
                         last_tick = now
@@ -406,10 +419,8 @@ class Runner:
                                 job, job_index, (run_index + guess) / max(1, total_run) * 0.98
                             )
                     continue
-            try:
-                chunk = os.read(fd, 8192)
-            except OSError:
-                break
+            else:
+                chunk = chunks.get()
             if not chunk:
                 break
             pending += chunk

@@ -563,7 +563,7 @@ TARGETS: tuple[Target, ...] = (
     Target(
         id="ps3_decrypt",
         label="Entschlüsseln",
-        description="PS3-ISO mit dem Disc-Key entschlüsseln (PS3Dec) — Original bleibt, Ergebnis als ISO",
+        description="PS3-ISO mit dem Disc-Key entschlüsseln (PS3Dec) — Ergebnis bekommt den Originalnamen, Original wird „(encrypted)“",
         produces="ISO",
         tool="ps3dec",
         kinds=("iso9660", "udf"),
@@ -1567,7 +1567,7 @@ def _plan_steps(media_set, target: Target, options: dict, registry) -> Plan:
         key_file = (options.get("key") or "").strip() or None
         job = ps3dec.plan(primary, key_dir, (options.get("out_dir") or "").strip(), key_file)
         out_dir = job.out_dir
-        result.output = job.output
+        result.output = job.final
         if not job.ok:
             result.blocked = job.blocked
             return result
@@ -1577,13 +1577,15 @@ def _plan_steps(media_set, target: Target, options: dict, registry) -> Plan:
                 "run",
                 ps3dec.command(binary, job),
                 cwd=out_dir,
-                # PS3Dec schreibt keine Prozente: die wachsende Datei ist der Fortschritt.
-                # Die Rust-Fassung schreibt .part und benennt am Ende um, die
-                # .NET-Fassung (Windows) schreibt direkt in die Zieldatei.
+                # PS3Dec schreibt keine Prozente: die wachsende Arbeitsdatei ist der Fortschritt.
+                # Auf Linux schreibt PS3Dec erst in .part und benennt am Ende um, auf Windows
+                # (gleiche Rust-Version 3.0.0) ebenso; watch_alt deckt beides ab.
                 watch_path=job.part,
                 watch_alt=job.output,
                 watch_bytes=os.path.getsize(primary),
             ),
+            # Erst nach erfolgreichem Lauf: Original → „(encrypted)“, Ergebnis → Originalname
+            Step("Namen tauschen", "internal", func="ps3_swap"),
             Step("Ergebnis prüfen", "verify", verify="ps3_decrypt"),
         ]
         # Nach erfolgreichem Lauf bleibt nur die .resume-Datei von PS3Dec liegen

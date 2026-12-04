@@ -1261,9 +1261,12 @@ VERIFIERS["archive"] = verify_archive
 
 def verify_ps3_decrypt(plan, _binary: str | None = None) -> tuple[bool, str]:
     """Entschlüsseltes ISO prüfen: Datei da, gleiche Größe, EBOOT kein Ciphertext mehr."""
-    from . import ps3self
+    from . import ps3dec, ps3self
 
     source = plan.media_set.primary
+    # Nach dem Tausch heißt das Original „(encrypted)“ — dann liegt es unter diesem Namen.
+    if not os.path.isfile(source):
+        source = ps3dec.encrypted_name(source)
     target = plan.output
     if not os.path.isfile(target):
         return False, "Ergebnis fehlt"
