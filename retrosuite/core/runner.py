@@ -25,6 +25,9 @@ from .model import (
 from .tools import child_env
 
 WARN_MARKERS = ("error", "cannot", "failed", "unable", "no such file", "corrupt")
+# Interne Schritte, die nur Sekunden dauern (Umbenennen): zählen nicht zur Balkenlänge.
+# Sonst halbiert sich der Balken des Entschlüsselns, und der Schritt springt auf 98 %.
+QUICK_INTERNAL = frozenset({"ps3_swap"})
 LINE_SEPARATOR = re.compile(rb"[\r\n]")
 # PSXPackager trennt seine Fortschrittswerte nur mit Backspaces
 LINE_SEPARATOR_PERCENT = re.compile(rb"[\r\n\x08]")
@@ -136,7 +139,11 @@ class Runner:
 
             success = True
             verify_text = ""
-            run_steps = [step for step in job.plan.steps if step.kind in ("run", "internal")]
+            run_steps = [
+                step
+                for step in job.plan.steps
+                if step.kind == "run" or (step.kind == "internal" and step.func not in QUICK_INTERNAL)
+            ]
             total_run = max(1, len(run_steps))
             run_index = 0
             self._emit_progress(job, index, 0.0)
@@ -153,13 +160,15 @@ class Runner:
                         break
                     self._emit_progress(job, index, run_index / total_run * 0.98)
                 elif step.kind == "internal":
+                    quick = step.func in QUICK_INTERNAL
                     ok, text = self._run_internal(step, job, index, run_index, total_run)
-                    run_index += 1
                     if not ok:
                         success = False
                         job.detail = tr(text)
                         break
-                    self._emit_progress(job, index, run_index / total_run * 0.98)
+                    if not quick:
+                        run_index += 1
+                        self._emit_progress(job, index, run_index / total_run * 0.98)
                 else:
                     ok, text = self._verify(step.verify, job.plan, step.verify_tool)
                     verify_text = text
